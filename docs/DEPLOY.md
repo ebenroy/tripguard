@@ -125,3 +125,17 @@ export LOCAL_DRY_RUN=1
  | python apps/tg-wear-estimator/app.py > out.jsonl
 python tools/evaluate.py out.jsonl
 ```
+
+### Block 5: tg-trip-engine (L2)
+| Reads | Writes | Extra ENV |
+|---|---|---|
+| `owlcoders_component_state`, `owlcoders_fleet_telemetry`, `owlcoders_reference`, `owlcoders_alerts` | `owlcoders_decisions`, `owlcoders_commands` | `APP_NAME=tg-trip-engine`; optional `MC_SAMPLES=300`, `RUN_EVERY_SIM_S=400`, `WARN_P_SURVIVE=0.6`, `HIGHRES_BELOW_P=0.85` |
+
+- It joins health with GPS by `asset_id` in code. This replaces the Merge utility, which our tenant doesn't have.
+- **Give it a replica range of 1–1.** Its state lives in memory per process, and Discord confirmed apps run as long-lived processes.
+- Offline chain, all five apps:
+```bash
+(cd apps/tg-simulator && TICK_MS=0 MAX_TICKS=700 node index.js 2>/dev/null) | python apps/tg-signal-guard/app.py \
+ | python apps/tg-dtc-baseline/app.py | python apps/tg-wear-estimator/app.py | python apps/tg-trip-engine/app.py > out.jsonl
+python tools/evaluate.py out.jsonl
+```

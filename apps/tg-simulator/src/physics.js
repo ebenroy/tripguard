@@ -47,7 +47,7 @@ export function applyFault(s, f) {
   switch (f.type) {
     case "coolant_leak": s.faults.coolant_leak = { ratePerKm: 0.04 + 0.16 * sev }; break; // %/km at 90°C
     case "alternator": s.faults.alternator = { vPerHour: 0.2 + 0.55 * sev }; break;
-    case "oil_pump": s.faults.oil_pump = { psiPerKm: 0.015 + 0.07 * sev }; break;
+    case "oil_pump": s.faults.oil_pump = { psiPerKm: 0.02 + 0.09 * sev }; break;
     case "tyre_leak": {
       const wheels = Object.keys(s.tyres);
       const wheel = f.wheel || wheels[Math.floor(Math.random() * wheels.length)];
@@ -160,10 +160,15 @@ export function step(s, dt, simMs) {
   b.brake_pad_wear_rear_pct = clamp(b.brake_pad_wear_rear_pct + wear * 0.8, 0, 100);
 
   // --- tyres ------------------------------------------------------------
+  // cold pressure (reference 30 °C) only changes with a leak; the reading follows gas temperature
+  // (ambient + heating from rolling), like a real TPMS sensor — a classic false-leak trap.
+  if (!s.tyreCold) s.tyreCold = { ...s.tyres };
   for (const w of Object.keys(s.tyres)) {
-    let p = s.tyres[w] + rnd(-0.1, 0.1) + (ambient - 30) * 0.005;
-    if (s.faults.tyre_leak && s.faults.tyre_leak.wheel === w) p -= s.faults.tyre_leak.psiPerKm * distKm * (1 + s.speed / 80);
-    s.tyres[w] = clamp(p, 0, 125);
+    if (s.faults.tyre_leak && s.faults.tyre_leak.wheel === w) {
+      s.tyreCold[w] = Math.max(0, s.tyreCold[w] - s.faults.tyre_leak.psiPerKm * distKm * (1 + s.speed / 80));
+    }
+    const gasC = ambient + s.speed / 10;
+    s.tyres[w] = clamp((s.tyreCold[w] * (273.15 + gasC)) / 303.15 + rnd(-0.15, 0.15), 0, 130);
   }
 
   // --- vibration ---------------------------------------------------------

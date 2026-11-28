@@ -45,10 +45,16 @@ def oil_pump_index(ev):
 
 
 def min_tyre(ev):
+    """Lowest tyre pressure, temperature-compensated to 30 °C (ideal gas), so a cool night or a hot
+    afternoon is not mistaken for a leak. Ambient ≈ intake air − 4 °C; rolling adds ≈ speed/10 °C."""
     t = ev.get("tyres") or {}
     sus = set((ev.get("quality") or {}).get("suspect_fields", []))
     vals = [v for k, v in t.items() if k not in sus]
-    return min(vals) if vals else None
+    if not vals:
+        return None
+    amb = ((ev.get("intake") or {}).get("intake_air_temp_c") or 34) - 4
+    spd = (ev.get("_sim") or {}).get("speed_kmh") or 55
+    return min(vals) * 303.15 / (273.15 + amb + spd / 10)
 
 
 # name: indicator fn, direction(-1 = falls when wearing), functional threshold, x-axis ("km" or "h"),
@@ -151,13 +157,14 @@ class Estimator:
                     km_left = units / max(eff, 1e-3) if c["axis"] == "km" else units * self.speed[asset]
                     st["km_to_threshold"] = round(km_left, 1)
                     st["hours_to_threshold"] = round(units if c["axis"] == "h" else km_left / max(self.speed[asset], 1), 2)
-                    st["at_risk"] = bool(remaining is not None and (km_left < remaining * 1.1 or km_left < 150))
+                    st["at_risk"] = bool(ev.get("status", "DRIVING") == "DRIVING" and remaining is not None and remaining > 5
+                                         and (km_left < remaining * 1.1 or km_left < 150))
                 elif margin <= 0:
                     st["at_risk"] = True
                     st["km_to_threshold"] = 0.0
                 else:
                     st["at_risk"] = False
-                if st.get("at_risk") and k not in self.first_warn:
+                if st.get("at_risk") and k not in self.first_warn and ev.get("status", "DRIVING") == "DRIVING":
                     self.first_warn[k] = {"timestamp": ev["timestamp"], "route_km": pos}
                     log(APP, f"EARLY WARNING {asset} {name} @ {pos} km (km_to_threshold={st.get('km_to_threshold')}, remaining={remaining})")
             st["first_warning"] = self.first_warn.get(k)

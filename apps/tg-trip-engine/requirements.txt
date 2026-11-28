@@ -1,0 +1,2 @@
+confluent-kafka>=2.6
+numpy>=1.26
