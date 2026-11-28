@@ -127,7 +127,7 @@ def evaluate(base: TwinInput, base_res, plan, workshops, idle_trucks, now_s, rng
         direct = dead_km * COSTS["per_km_inr"] + (dead_h + COSTS["transfer_hours"]) * PER_HOUR + COSTS["repair_now"].get(part, 10000)
         opts.append(_opt("SWAP", f"Send {best['asset_id']} ({dead_km:.0f} km away) to take the cargo; {plan['asset_id']} to workshop",
                          ps, direct, ps * (bd - COSTS["late_penalty_inr"]) + (COSTS["late_penalty_inr"] if late_s else 0),
-                         {"relief_truck": best["asset_id"], "deadhead_km": round(dead_km), "workshop": near["name"] if near else None}))
+                         {"relief_truck": best["asset_id"], "deadhead_km": round(dead_km), "workshop": near["name"] if near else None, "workshop_km": near["route_km"] if near else None, "part": part, "repair_now_inr": COSTS["repair_now"].get(part)}))
 
     for o in opts:
         o["expected_cost_inr"] = round(o["direct_cost_inr"] + o["risk_cost_inr"])
