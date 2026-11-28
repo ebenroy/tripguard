@@ -101,7 +101,7 @@ class State:
 
     def snapshot(self) -> dict:
         with self.lock:
-            feed = sorted(self.feed, key=lambda e: e["t"])[-120:]
+            feed = list(self.feed)[-120:]  # arrival order: the sim clock rewinds when the simulator restarts
             return {"routes": self.routes, "frames": list(self.frames.values()), "feed": feed, "truths": {},
                     "summaries": [self.summary] if self.summary else [],
                     "live": {"updated": self.updated, "messages": self.msgs, "sim_url": SIM_URL}}
