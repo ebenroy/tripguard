@@ -108,3 +108,20 @@ POST /inject    {"asset_id":"TG06","fault":"tyre_leak","severity":0.6}
 POST /dispatch  {"asset_id":"TG07","cargo_t":25,"reason":"Relief for TG04"}
 POST /reset
 ```
+
+### Blocks 3 and 4: tg-dtc-baseline and tg-wear-estimator (L1)
+Set them up the same way as tg-signal-guard: Create Application (Python), copy the folder's contents in, use the same `KAFKA_*` and `TOPIC_PREFIX` ENVs, then deploy as a Transform.
+
+| App | Reads | Writes | Extra ENV |
+|---|---|---|---|
+| tg-dtc-baseline | `owlcoders_health_clean` | `owlcoders_alerts` | `APP_NAME=tg-dtc-baseline`, optional `HOLD_SAMPLES=2` |
+| tg-wear-estimator | `owlcoders_health_clean`, `owlcoders_reference` | `owlcoders_component_state` | `APP_NAME=tg-wear-estimator` |
+
+Run the whole offline chain and score it:
+```bash
+export LOCAL_DRY_RUN=1
+(cd apps/tg-simulator && TICK_MS=0 MAX_TICKS=700 node index.js 2>/dev/null) \
+ | python apps/tg-signal-guard/app.py | python apps/tg-dtc-baseline/app.py \
+ | python apps/tg-wear-estimator/app.py > out.jsonl
+python tools/evaluate.py out.jsonl
+```

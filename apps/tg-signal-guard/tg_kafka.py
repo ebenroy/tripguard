@@ -3,7 +3,8 @@
 - SASL/SCRAM over SASL_PLAINTEXT or SASL_SSL, all settings from ENV (set in Condense's masked ENV panel)
 - reconnect / retry handled by librdkafka; poll loop never dies on a bad message
 - LOCAL_DRY_RUN=1: read JSON lines {"topic","key","value"} from stdin, write the same to stdout
-  (lets us chain apps on a laptop with pipes, no Kafka needed)
+  (lets us chain apps on a laptop with pipes, no Kafka needed). Every input line is also passed
+  through (LOCAL_PASSTHROUGH=1, default) so a chain  sim | a | b | c  sees all topics at the end.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import time
 from typing import Callable, Iterable
 
 DRY = os.getenv("LOCAL_DRY_RUN") == "1"
+PASSTHROUGH = os.getenv("LOCAL_PASSTHROUGH", "1") == "1"
 PREFIX = os.getenv("TOPIC_PREFIX", "owlcoders_")
 
 
@@ -93,6 +95,8 @@ class Bus:
                 line = line.strip()
                 if not line.startswith("{"):
                     continue
+                if PASSTHROUGH:  # offline chaining: forward every input so later apps see all topics
+                    sys.stdout.write(line + "\n")
                 try:
                     m = json.loads(line)
                     if m.get("topic") not in self.in_topics:

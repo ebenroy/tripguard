@@ -22,7 +22,7 @@ That's 8 blocks, within the workspace limit of 10, and 9 topics, within the cap 
 | Layer | What | State |
 |---|---|---|
 | L0 | Simulator and Signal Guard, data flowing through Condense | ✅ code written and tested offline · ⏳ deploy |
-| L1 | DTC baseline, wear estimator, Beat-the-DTC scoreboard | ⏳ |
+| L1 | DTC baseline, wear estimator, Beat-the-DTC evaluation | ✅ code + offline-tested (3 runs: warnings 230–290 sim-min / ~250–290 km before the DTC, 0 false alarms) · ⏳ deploy |
 | L2 | Trip-aware Monte Carlo survival, failure point on the map | ⏳ |
 | L3 | Chain-reaction model and ₹ decision | ⏳ |
 | L4 | Re-planning (divert or swap), Adaptive Telemetry loop, dashboard polish | ⏳ |
@@ -32,6 +32,9 @@ That's 8 blocks, within the workspace limit of 10, and 9 topics, within the cap 
 |---|---|
 | `apps/tg-simulator/` | JavaScript. Custom input connector, extended from the Condense Library **Data Simulator**. |
 | `apps/tg-signal-guard/` | Python transform. Data quality and sensor-fault vs component-fault checks. |
+| `apps/tg-dtc-baseline/` | Python transform. The "today's system" fault-code and threshold rule. |
+| `apps/tg-wear-estimator/` | Python transform. Effort-normalised wear rate per part, with uncertainty. |
+| `tools/evaluate.py` | Beat-the-DTC scoring from a captured stream. |
 | `shared/tg_kafka.py` | Shared Kafka helper, copied into each Python app by `tools/sync_shared.py`. |
 | `docs/DEPLOY.md` | Limits, topics, blocks and step-by-step deployment. |
 
