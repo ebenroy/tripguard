@@ -1,5 +1,6 @@
 # One image for all TripGuard Python transforms. Deploy it once per block in Condense and pick the
-# app with the APP_NAME ENV: tg-signal-guard | tg-dtc-baseline | tg-wear-estimator | tg-trip-engine | tg-dispatcher
+# app with the APP_NAME ENV: tg-signal-guard | tg-dtc-baseline | tg-wear-estimator | tg-trip-engine | tg-dispatcher | tg-dashboard
+# (tg-dashboard serves HTTP on $portNumber: deploy that block with Expose HTTPs on)
 FROM python:3.12-slim
 WORKDIR /app
 # PyPI blocks Condense's IPs (Discord, 28 Nov) — use the mirror the organizers recommended

@@ -16,6 +16,7 @@
   header .sub { color:var(--muted); font-size:12.5px; }
   .ctrl { margin-left:auto; display:flex; align-items:center; gap:10px; }
   .ctrl input[type=range]{ width:320px; }
+  select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
   button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; }
   button:hover { border-color:var(--accent); }
   .clock { font-variant-numeric:tabular-nums; min-width:150px; color:var(--muted); }
@@ -56,7 +57,7 @@
   <div class="sub">Replay of one pipeline run: simulator → Signal Guard → DTC baseline → Wear Estimator → Trip Engine. All data synthetic.</div></div>
   <div class="kpis"><div class="kpi"><b id="k-avoid">0</b><span>breakdowns avoided</span></div><div class="kpi"><b id="k-bd">0</b><span>broken down</span></div>
     <div class="kpi"><b id="k-saved">₹0</b><span>expected ₹ saved</span></div><div class="kpi"><b id="k-wo">0</b><span>work orders</span></div></div>
-  <div class="ctrl"><button id="play">▶ Play</button><input id="slider" type="range" min="0" value="0" /><span class="clock" id="clock"></span></div>
+  <div class="ctrl"><span id="live" style="display:none;font-weight:600">● connecting…</span><button id="play">▶ Play</button><input id="slider" type="range" min="0" value="0" /><span class="clock" id="clock"></span></div>
 </header>
 <main>
   <section class="col">
@@ -65,6 +66,13 @@
     <div class="card"><h2>Event feed</h2><div class="feed" id="feed"></div></div>
   </section>
   <section class="col">
+    <div class="card" id="inject" style="display:none"><h2>Try it: break a truck live</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="inj-truck"></select>
+        <select id="inj-fault"><option value="coolant_leak">Coolant leak</option><option value="oil_pump">Oil-pump wear</option><option value="alternator">Alternator failing</option><option value="tyre_leak">Slow tyre leak</option><option value="thermostat">Stuck thermostat</option><option value="stuck_sensor">Stuck sensor (should NOT alarm)</option></select>
+        <label class="note">severity <input id="inj-sev" type="range" min="0.2" max="1" step="0.1" value="0.6" /></label>
+        <button id="inj-go">Inject fault</button></div>
+      <div class="note" id="inj-out" style="margin-top:6px">Sends the fault to the simulator running on Condense. TripGuard only sees the sensor data, just like a real truck.</div></div>
     <div class="card" id="detail"></div>
     <div class="card"><h2>Health projected along the road ahead (median of 300 simulations)</h2><div class="chartbox"><canvas id="chart"></canvas></div>
       <div class="note">Bars show road grade (%). The red dashed line is the engine-temperature limit where the truck must stop (118 °C).</div></div>
@@ -74,26 +82,44 @@
   </section>
 </main>
 <script>
-const D = /*__DATA__*/null;
+// Two modes, one page:
+//   replay  tools/replay_dashboard.py embeds a captured run in D (time slider, play button)
+//   live    D stays null; the page polls /api/state from the tg-dashboard block on Condense
+let D = /*__DATA__*/null;
+const LIVE = !D;
 const RISK_COL = { OK:"#2fbf71", WATCH:"#e0b341", HIGH:"#ef7d39", CRITICAL:"#e5484d" };
-const ids = Object.keys(D.routes).sort();
-const times = [...new Set(D.frames.map(f => f.timestamp))].sort();
-const byAsset = {}; D.frames.forEach(f => (byAsset[f.asset_id] ||= []).push(f));
+let ids = [], times = [], byAsset = {};
 let sel = "TG01", idx = 0, timer = null;
-const ist = t => new Date(new Date(t).getTime()).toLocaleString("en-IN", { timeZone:"Asia/Kolkata", hour:"2-digit", minute:"2-digit", day:"2-digit", month:"short" });
+const ist = t => t ? new Date(t).toLocaleString("en-IN", { timeZone:"Asia/Kolkata", hour:"2-digit", minute:"2-digit", day:"2-digit", month:"short" }) : "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 function frameAt(a, t) { const fs = byAsset[a] || []; let last = null; for (const f of fs) { if (f.timestamp <= t) last = f; else break; } return last; }
 
 // map
 const map = L.map("map", { zoomControl:true }).setView([18.5, 76.5], 5);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution:"© OpenStreetMap contributors", maxZoom:18 }).addTo(map);
-const markers = {}, failPins = {};
-ids.forEach(a => {
-  const r = D.routes[a];
-  L.polyline(r.wp.map(w => [w.lat, w.lon]), { color:"#3a4252", weight:3 }).addTo(map);
-  markers[a] = L.circleMarker([r.wp[0].lat, r.wp[0].lon], { radius:8, color:"#fff", weight:1.5, fillOpacity:1, fillColor:"#2fbf71" })
-    .addTo(map).bindTooltip(a, { permanent:true, direction:"right", className:"" }).on("click", () => { sel = a; render(); });
-});
+const markers = {}, failPins = {}, lines = {}, lineKey = {};
+function syncMap() {
+  ids.forEach(a => {
+    const r = D.routes[a]; const key = r.trip_id || r.name;
+    if (lineKey[a] !== key) {
+      if (lines[a]) map.removeLayer(lines[a]);
+      lines[a] = L.polyline(r.wp.map(w => [w.lat, w.lon]), { color:"#3a4252", weight:3 }).addTo(map);
+      lineKey[a] = key;
+    }
+    if (!markers[a]) markers[a] = L.circleMarker([r.wp[0].lat, r.wp[0].lon], { radius:8, color:"#fff", weight:1.5, fillOpacity:1, fillColor:"#2fbf71" })
+      .addTo(map).bindTooltip(a, { permanent:true, direction:"right", className:"" }).on("click", () => { sel = a; render(); });
+  });
+}
 function kmToLatLon(a, km) { const wp = D.routes[a].wp; for (let i = 1; i < wp.length; i++) if (km <= wp[i].km) { const f = (km - wp[i-1].km) / (wp[i].km - wp[i-1].km); return [wp[i-1].lat + (wp[i].lat - wp[i-1].lat) * f, wp[i-1].lon + (wp[i].lon - wp[i-1].lon) * f]; } const l = wp[wp.length-1]; return [l.lat, l.lon]; }
+
+function load(d) {
+  D = d;
+  ids = Object.keys(D.routes).sort();
+  times = [...new Set(D.frames.map(f => f.timestamp).filter(Boolean))].sort();
+  byAsset = {}; [...D.frames].sort((x, y) => (x.timestamp || "").localeCompare(y.timestamp || "")).forEach(f => (byAsset[f.asset_id] ||= []).push(f));
+  if (!ids.includes(sel) && ids.length) sel = ids[0];
+  syncMap();
+}
 
 // chart
 const chart = new Chart(document.getElementById("chart"), {
@@ -110,9 +136,10 @@ const chart = new Chart(document.getElementById("chart"), {
 });
 
 function render() {
-  const t = times[idx];
-  document.getElementById("clock").textContent = ist(t) + " IST (simulated)";
-  let sm = null; for (const x of (D.summaries || [])) { if (x.timestamp <= t) sm = x; else break; }
+  if (!ids.length) { document.getElementById("detail").innerHTML = `<h2>Waiting for data</h2><div class="note">No trip plans received yet. The simulator republishes them every two minutes.</div>`; return; }
+  const t = times[idx] || times[times.length - 1] || "";
+  document.getElementById("clock").textContent = t ? ist(t) + " IST (simulated)" : "";
+  let sm = null; for (const x of (D.summaries || [])) { if (LIVE || x.timestamp <= t) sm = x; else break; }
   if (sm) { document.getElementById("k-avoid").textContent = sm.breakdowns_avoided || 0; document.getElementById("k-bd").textContent = sm.broken_down || 0;
     document.getElementById("k-saved").textContent = "₹" + Math.round(sm.saved_inr || 0).toLocaleString("en-IN"); document.getElementById("k-wo").textContent = sm.work_orders || 0; }
   const fleet = document.getElementById("fleet"); fleet.innerHTML = "";
@@ -121,9 +148,9 @@ function render() {
     const st = f ? f.status : "WAITING"; const lvl = f ? (st === "DRIVING" ? f.risk_level : st) : "WAITING";
     const p = f ? f.p_survive : 1;
     const div = document.createElement("div"); div.className = "truck" + (a === sel ? " sel" : "");
-    div.innerHTML = `<div class="id">${a} <span class="pill ${lvl}">${lvl.replace("_"," ")}</span></div>
-      <div class="p">${st === "IDLE" ? "idle" : Math.round(p * 100) + "%"}</div>
-      <div class="r">${r.name}</div><div class="r">${f ? (f.route_km ?? 0).toFixed(0) + " / " + r.total + " km" + (f.high_res ? " · 1 s data" : "") : "not departed"}</div>`;
+    div.innerHTML = `<div class="id">${a} <span class="pill ${lvl}">${String(lvl).replace("_"," ")}</span></div>
+      <div class="p">${st === "IDLE" ? "idle" : Math.round((p ?? 1) * 100) + "%"}</div>
+      <div class="r">${esc(r.name)}</div><div class="r">${f ? (f.route_km ?? 0).toFixed(0) + " / " + r.total + " km" + (f.high_res ? " · 1 s data" : "") : "not departed"}</div>`;
     div.onclick = () => { sel = a; render(); }; fleet.appendChild(div);
     if (f && f.route_km != null) {
       markers[a].setLatLng(f.lat && f.lon ? [f.lat, f.lon] : kmToLatLon(a, f.route_km));
@@ -132,19 +159,19 @@ function render() {
     if (failPins[a]) { map.removeLayer(failPins[a]); delete failPins[a]; }
     if (f && st === "DRIVING" && f.fail_km && f.fail_km.length && f.p_survive < 0.9) {
       failPins[a] = L.marker(kmToLatLon(a, f.fail_km[1]), { title:`${a} predicted failure` }).addTo(map)
-        .bindTooltip(`${a}: likely failure at ${f.fail_place} (km ${f.fail_km[1]})`);
+        .bindTooltip(`${a}: likely failure at ${esc(f.fail_place)} (km ${f.fail_km[1]})`);
     }
   });
   // detail
   const f = frameAt(sel, t); const r = D.routes[sel]; const det = document.getElementById("detail");
-  if (!f) { det.innerHTML = `<h2>${sel}</h2><div>${r.story}</div><div class="note">Not departed yet.</div>`; }
+  if (!f) { det.innerHTML = `<h2>${sel}</h2><div>${esc(r.story)}</div><div class="note">Not departed yet.</div>`; }
   else {
     const truth = D.truths[sel]; const failed = f.status === "BROKEN_DOWN";
-    det.innerHTML = `<div class="detail-head"><div><h2>${sel} · ${r.name}</h2><div class="note">${r.story}</div></div>
-      <div style="text-align:right"><div class="big" style="color:${failed ? "#e5484d" : RISK_COL[f.risk_level]}">${failed ? "BROKEN DOWN" : Math.round(f.p_survive * 100) + "%"}</div><div class="note">${failed ? "at km " + (truth ? truth.km : f.route_km) : "chance of finishing this trip"}</div></div></div>
-      <div style="margin-top:6px">Now at <b>km ${(f.route_km ?? 0).toFixed(0)}</b> near ${f.near_place || "—"} · ${f.speed_kmh ? f.speed_kmh.toFixed(0) + " km/h" : ""}</div>
-      ${f.fail_km && f.fail_km.length && !failed ? `<div style="margin-top:6px">Most likely failure: <b>${f.fail_place}</b>, km ${f.fail_km[1]} (range ${f.fail_km[0]}–${f.fail_km[2]}), around ${f.fail_eta ? ist(f.fail_eta) : "?"}</div><div class="chain">${(f.chain || []).map(c => `<span>${c}</span>`).join("")}</div>` : `<div class="note" style="margin-top:6px">${failed ? "" : "No failure expected before the destination."}</div>`}
-      ${failed && truth ? `<div style="margin-top:6px">Actual failure: <b>${truth.component}</b> at ${truth.place}, km ${truth.km}</div>` : ""}`;
+    det.innerHTML = `<div class="detail-head"><div><h2>${sel} · ${esc(r.name)}</h2><div class="note">${esc(r.story)}</div></div>
+      <div style="text-align:right"><div class="big" style="color:${failed ? "#e5484d" : RISK_COL[f.risk_level]}">${failed ? "BROKEN DOWN" : Math.round(f.p_survive * 100) + "%"}</div><div class="note">${failed ? "at km " + Math.round(truth ? truth.km : f.route_km) : "chance of finishing this trip"}</div></div></div>
+      <div style="margin-top:6px">Now at <b>km ${(f.route_km ?? 0).toFixed(0)}</b> near ${esc(f.near_place || "—")} · ${f.speed_kmh ? f.speed_kmh.toFixed(0) + " km/h" : ""}</div>
+      ${f.fail_km && f.fail_km.length && !failed ? `<div style="margin-top:6px">Most likely failure: <b>${esc(f.fail_place)}</b>, km ${f.fail_km[1]} (range ${f.fail_km[0]}–${f.fail_km[2]}), around ${f.fail_eta ? ist(f.fail_eta) : "?"}</div><div class="chain">${(f.chain || []).map(c => `<span>${esc(c)}</span>`).join("")}</div>` : `<div class="note" style="margin-top:6px">${failed ? "" : "No failure expected before the destination."}</div>`}
+      ${failed && truth ? `<div style="margin-top:6px">Actual failure: <b>${esc(truth.component)}</b> at ${esc(truth.place)}, km ${truth.km}</div>` : ""}`;
     const pr = f.projection || [];
     chart.data.labels = pr.map(p => p.km);
     chart.data.datasets[0].data = pr.map(p => p.engine_temp);
@@ -156,32 +183,62 @@ function render() {
   }
   // options / decision
   const ot = document.getElementById("opts");
-  const fo = frameAt(sel, t);
-  if (fo && fo.options && fo.options.length) {
+  const fo = f;
+  if (fo && fo.options && fo.options.length && fo.decision) {
     const inr = x => "₹" + Math.round(x).toLocaleString("en-IN");
     ot.innerHTML = `<tr><th>Action</th><th>P(breakdown)</th><th>Expected cost</th></tr>` + fo.options.map((o, i) =>
-      `<tr style="${i === 0 ? "background:#16301f" : ""}"><td>${i === 0 ? "✅ " : ""}<b>${o.action}</b><div class="note">${o.label}</div></td><td>${Math.round(o.p_breakdown * 100)}%</td><td><b>${inr(o.expected_cost_inr)}</b></td></tr>`).join("")
-      + `<tr><td colspan="3" style="color:#2fbf71">Recommended: ${fo.decision.label} — saves <b>${inr(fo.decision.saving_vs_continue_inr)}</b> vs continuing</td></tr>`;
-  } else if (fo && fo.status === "AT_WORKSHOP") ot.innerHTML = `<tr><td style="color:#5fd3a3">🔧 In the workshop — planned repair in progress (work order executing).</td></tr>`;
-  else ot.innerHTML = `<tr><td class="note">${fo && fo.status === "BROKEN_DOWN" ? "Truck broke down — in the real deployment the recommended action would have been taken earlier." : "No action needed: the truck is expected to finish its trip."}</td></tr>`;
+      `<tr style="${i === 0 ? "background:#16301f" : ""}"><td>${i === 0 ? "✅ " : ""}<b>${o.action}</b><div class="note">${esc(o.label)}</div></td><td>${Math.round(o.p_breakdown * 100)}%</td><td><b>${inr(o.expected_cost_inr)}</b></td></tr>`).join("")
+      + `<tr><td colspan="3" style="color:#2fbf71">Recommended: ${esc(fo.decision.label)}, saves <b>${inr(fo.decision.saving_vs_continue_inr || 0)}</b> vs continuing</td></tr>`;
+  } else if (fo && fo.status === "AT_WORKSHOP") ot.innerHTML = `<tr><td style="color:#5fd3a3">🔧 In the workshop: planned repair in progress (work order executing).</td></tr>`;
+  else ot.innerHTML = `<tr><td class="note">${fo && fo.status === "BROKEN_DOWN" ? "Truck broke down. With TripGuard acting, the recommended action would have been taken earlier." : "No action needed: the truck is expected to finish its trip."}</td></tr>`;
   // scoreboard
-  const rows = ids.map(a => { const fs = byAsset[a] || []; let last = null; for (const x of fs) if (x.timestamp <= t) last = x; const sb = (last && last.scoreboard) || {};
+  const rows = ids.map(a => { const last = frameAt(a, t); const sb = (last && last.scoreboard) || {};
     const w = sb.first_warning, b = sb.baseline_alert, fl = sb.failure;
     const lead = w && b ? `<b style="color:#2fbf71">${Math.round(sb.lead_min)} min / ${Math.round(sb.lead_km)} km earlier</b>` : w ? "warned · no fault code yet" : "—";
     return `<tr><td>${a}</td><td>${w ? "km " + Math.round(w.route_km) + " · " + ist(w.timestamp).split(", ")[1] : "—"}</td><td>${b ? b.dtc + " · km " + Math.round(b.route_km || 0) : "—"}</td><td>${fl ? "km " + Math.round(fl.route_km || 0) : "—"}</td><td>${lead}</td></tr>`; });
   document.getElementById("score").innerHTML = `<tr><th>Truck</th><th>TripGuard warned</th><th>Fault code (today)</th><th>Broke down</th><th>Our lead</th></tr>` + rows.join("");
   // feed
-  const items = D.feed.filter(e => e.t <= t).slice(-60).reverse();
-  document.getElementById("feed").innerHTML = items.map(e => `<div><span class="t">${ist(e.t).split(", ")[1]}</span><b>${e.a}</b> <span class="k-${e.kind}">${e.msg}</span></div>`).join("");
+  const items = D.feed.filter(e => LIVE || e.t <= t).slice(-60).reverse();
+  document.getElementById("feed").innerHTML = items.map(e => `<div><span class="t">${ist(e.t).split(", ")[1]}</span><b>${e.a}</b> <span class="k-${e.kind}">${esc(e.msg)}</span></div>`).join("");
 }
-const slider = document.getElementById("slider"); slider.max = times.length - 1;
-slider.oninput = () => { idx = +slider.value; render(); };
-document.getElementById("play").onclick = () => {
-  if (timer) { clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; return; }
-  document.getElementById("play").textContent = "❚❚ Pause";
-  timer = setInterval(() => { if (idx >= times.length - 1) { clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; return; } idx++; slider.value = idx; render(); }, 120);
-};
-render();
+
+if (LIVE) {
+  document.getElementById("play").style.display = "none";
+  document.getElementById("slider").style.display = "none";
+  document.getElementById("live").style.display = "";
+  document.querySelector("header .sub").textContent = "Live from Condense: simulator → Signal Guard → DTC baseline → Wear Estimator → Trip Engine → Dispatcher. All data synthetic.";
+  document.title = "TripGuard: live fleet";
+  let simUrl = "";
+  async function poll() {
+    try {
+      const d = await (await fetch("api/state", { cache:"no-store" })).json();
+      load(d); idx = times.length - 1; render();
+      const age = d.live.updated ? Math.round(Date.now() / 1000 - d.live.updated) : null;
+      document.getElementById("live").innerHTML = age !== null && age < 30 ? `<span style="color:#2fbf71">●</span> LIVE` : `<span style="color:#e0b341">●</span> waiting for data`;
+      if (d.live.sim_url && !simUrl) { simUrl = d.live.sim_url; document.getElementById("inject").style.display = ""; }
+      const ts = document.getElementById("inj-truck"); if (!ts.options.length) ids.forEach(a => ts.add(new Option(a, a, a === "TG06", a === "TG06")));
+    } catch (e) { document.getElementById("live").innerHTML = `<span style="color:#e5484d">●</span> offline`; }
+  }
+  document.getElementById("inj-go").onclick = async () => {
+    const body = { asset_id: document.getElementById("inj-truck").value, fault: document.getElementById("inj-fault").value, severity: +document.getElementById("inj-sev").value };
+    const out = document.getElementById("inj-out"); out.textContent = "sending…";
+    try { const r = await fetch(simUrl + "/inject", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+      const j = await r.json(); out.textContent = r.ok ? `Injected ${body.fault} into ${body.asset_id}. Watch its card: TripGuard should catch it long before any fault code.` : (j.error || "failed");
+      if (r.ok) { sel = body.asset_id; render(); }
+    } catch (e) { out.textContent = "Could not reach the simulator: " + e.message; }
+  };
+  poll(); setInterval(poll, 3000);
+} else {
+  load(D);
+  const slider = document.getElementById("slider"); slider.max = times.length - 1;
+  slider.oninput = () => { idx = +slider.value; render(); };
+  document.getElementById("play").onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; return; }
+    document.getElementById("play").textContent = "❚❚ Pause";
+    timer = setInterval(() => { if (idx >= times.length - 1) { clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ Play"; return; } idx++; slider.value = idx; render(); }, 120);
+  };
+  render();
+}
 </script>
 </body>
 </html>
