@@ -57,8 +57,11 @@ export class Publisher {
 // Consumes Adaptive Telemetry commands. Never throws; reconnects on its own.
 export async function startCommandConsumer(cfg, topic, onCommand) {
   if (cfg.dryRun) return null;
-  const consumer = makeKafka(cfg).consumer({ groupId: `${cfg.prefix}tg-simulator-cmd-${Date.now().toString(36)}`, retry: { retries: 1000 } });
+  // Commands are live-only: every (re)start joins a fresh group at the latest offset, so an unreadable
+  // batch (e.g. LZ4, which kafkajs cannot decompress) is skipped instead of wedging the closed loop.
   const run = async () => {
+    const consumer = makeKafka(cfg).consumer({ groupId: `${cfg.prefix}tg-simulator-cmd-${Date.now().toString(36)}`, retry: { retries: 1000, restartOnFailure: async () => false } });
+    consumer.on(consumer.events.CRASH, (e) => { console.error(`[cmd] consumer crashed: ${e.payload?.error?.message}; restarting with a fresh group`); consumer.disconnect().catch(() => {}); setTimeout(run, 5000); });
     try {
       await consumer.connect();
       await consumer.subscribe({ topic, fromBeginning: false });
@@ -69,10 +72,10 @@ export async function startCommandConsumer(cfg, topic, onCommand) {
       });
     } catch (err) {
       console.error(`[cmd] consumer error, retrying in 10s: ${err.message}`);
+      consumer.disconnect().catch(() => {});
       setTimeout(run, 10000);
     }
   };
-  consumer.on(consumer.events.CRASH, () => setTimeout(run, 10000));
   run();
-  return consumer;
+  return null;
 }
