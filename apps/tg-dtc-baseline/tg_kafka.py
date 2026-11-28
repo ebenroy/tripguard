@@ -61,7 +61,8 @@ class Bus:
             return
         from confluent_kafka import Consumer, Producer  # imported lazily so dry-run needs no deps
 
-        pconf = _base_conf() | {"linger.ms": 20, "compression.type": "lz4", "acks": "1"}
+        # no compression: the Node simulator (kafkajs) cannot read LZ4 and its command consumer would crash
+        pconf = _base_conf() | {"linger.ms": 20, "acks": "1"}
         self.producer = Producer(pconf)
         cconf = _base_conf() | {
             "group.id": topic(group_suffix or app_name),  # group ACL is prefix-based too

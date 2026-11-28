@@ -57,7 +57,7 @@ export class Publisher {
 // Consumes Adaptive Telemetry commands. Never throws; reconnects on its own.
 export async function startCommandConsumer(cfg, topic, onCommand) {
   if (cfg.dryRun) return null;
-  const consumer = makeKafka(cfg).consumer({ groupId: `${cfg.prefix}tg-simulator-commands`, retry: { retries: 1000 } });
+  const consumer = makeKafka(cfg).consumer({ groupId: `${cfg.prefix}tg-simulator-cmd-${Date.now().toString(36)}`, retry: { retries: 1000 } });
   const run = async () => {
     try {
       await consumer.connect();
