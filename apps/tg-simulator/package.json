@@ -1,0 +1,16 @@
+{
+  "name": "tg-simulator",
+  "version": "0.1.0",
+  "description": "TripGuard fleet simulator (custom input connector for Condense), extended from the Condense Data Simulator",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "node index.js",
+    "dry": "LOCAL_DRY_RUN=1 TICK_MS=0 MAX_TICKS=400 node index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.5.0",
+    "kafkajs": "^2.2.4"
+  }
+}

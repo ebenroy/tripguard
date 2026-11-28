@@ -1,0 +1,110 @@
+# Deploying TripGuard on Condense (OwlCoders workspace)
+
+## Limits we're working within
+These were checked on 28 Nov.
+
+| Limit | Value |
+|---|---|
+| Blocks per workspace | **10**. Library connectors, utilities and custom apps all count. |
+| Kafka topics per team | **10**, enforced by the portal |
+| Topic replication | 1 |
+| Topic retention | **30 minutes** (user role) |
+| Kafka ACLs | prefix `owlcoders_` only. No topic **create** permission, so every topic is made in the Kafka Portal. Consumer groups must also start with `owlcoders_`. |
+| Kafka connection | `SASL_PLAINTEXT` + `SCRAM-SHA-512`, username `owlcoders`. The bootstrap address and password are in **Kafka Portal → Monitoring → Connection details**. |
+| pip inside Condense | **PyPI is blocked.** Our Dockerfiles use `-i https://pypi.tuna.tsinghua.edu.cn/simple`. |
+| Code location in the IDE | Anything outside `/home/condense/workspace` is lost. |
+
+## Topics (9 used, 1 spare). Already created.
+| Topic | Written by | Read by | Contents |
+|---|---|---|---|
+| `owlcoders_vehicle_health` | tg-simulator | tg-signal-guard | official `vehicle_health` v1.0 plus TripGuard extras |
+| `owlcoders_fleet_telemetry` | tg-simulator | tg-trip-engine | official `fleet_telemetry` (GPS, speed) |
+| `owlcoders_reference` | tg-simulator | tg-trip-engine | `trip_plan` and `workshop` events, re-sent every ~2 min because of the 30-min retention |
+| `owlcoders_commands` | tg-trip-engine | tg-simulator | Adaptive Telemetry (`HIGH_RES` or `NORMAL`) and `derate_kmh` |
+| `owlcoders_health_clean` | tg-signal-guard | tg-dtc-baseline, tg-wear-estimator | health event plus a `quality` block |
+| `owlcoders_alerts` | tg-signal-guard, tg-dtc-baseline | tg-trip-engine | `sensor_fault` and `baseline_alert` events |
+| `owlcoders_component_state` | tg-wear-estimator | tg-trip-engine | wear rate and uncertainty per part |
+| `owlcoders_decisions` | tg-trip-engine | tg-dispatcher | P(survive), failure point, chain, options in ₹, the choice |
+| `owlcoders_dashboard_feed` | tg-dispatcher | Kafka→NATS (Library) | everything the dashboard shows, tagged by `channel` |
+
+## Blocks (8 used, 2 spare)
+| # | Block | How it's made | Language |
+|---|---|---|---|
+| 1 | tg-simulator | Library **Data Simulator** → ✏️ "Edit as Application", code replaced and extended | JavaScript (locked) |
+| 2 | tg-signal-guard | Applications → Create Application | Python |
+| 3 | tg-dtc-baseline | Create Application | Python |
+| 4 | tg-wear-estimator | Create Application | Python |
+| 5 | tg-trip-engine | Create Application | Python |
+| 6 | tg-dispatcher | Create Application | Python |
+| 7 | Apache Kafka to NATS | Library, deployed as-is | Go |
+| 8 | NATS to MongoDB | Library, deployed as-is | Go |
+
+## Step by step (P1, the Maintainer account)
+
+### Before you start
+1. Push this repo to GitHub. A private repo is fine during the build; it must be public by submission.
+2. Have the **Kafka Portal → Monitoring → Connection details** page open. You'll copy the bootstrap address and password from it into each app's ENV panel.
+
+### Block 1: tg-simulator
+1. Core → **Library** → Data Simulator card → ✏️ → name `tg-simulator` → Continue. The IDE opens.
+2. In the IDE terminal:
+   ```bash
+   cd /home/condense/workspace
+   git clone <your repo url> tripguard
+   ```
+   Copy the contents of `tripguard/apps/tg-simulator/` over the app's files: `index.js`, `src/`, `package.json` and `Dockerfile`.
+3. Set these ENVs. Secrets go in masked fields only.
+
+| ENV | Value |
+|---|---|
+| `KAFKA_BROKERS` | bootstrap address from the portal |
+| `KAFKA_USERNAME` | `owlcoders` |
+| `KAFKA_PASSWORD` | from the portal (masked field) |
+| `KAFKA_SECURITY_PROTOCOL` | `SASL_PLAINTEXT` |
+| `KAFKA_SASL_MECHANISM` | `SCRAM-SHA-512` |
+| `TOPIC_PREFIX` | `owlcoders_` |
+| `TICK_MS` | `2000` |
+| `SIM_SECONDS_PER_TICK` | `90` |
+| `NORMAL_EVERY_TICKS` | `5` |
+| `HTTP_PORT` | `8080` |
+
+4. Switch on **Expose HTTP(s)** on port **8080**. This is the fault-injection API.
+5. Build with image tag `v0.1.0`, then Publish, then deploy it as an **Input connector**.
+6. **Check it:** Kafka Portal → Topics → `owlcoders_vehicle_health` → **Messages**. Events should appear about every 10 s.
+
+### Block 2: tg-signal-guard
+1. Applications → **Create Application** → name `tg-signal-guard`, language **Python**.
+2. In the terminal, clone the repo into `/home/condense/workspace` as above, then copy `tripguard/apps/tg-signal-guard/*` into the app: `app.py`, `tg_kafka.py`, `requirements.txt` and `Dockerfile`.
+3. ENVs: the same `KAFKA_*` values and `TOPIC_PREFIX` as block 1, plus `APP_NAME=tg-signal-guard`.
+4. Build, publish, then deploy as a **Transform**:
+   - input topic `owlcoders_vehicle_health`
+   - output topics `owlcoders_health_clean` and `owlcoders_alerts`
+   - The app reads its topic names from `TOPIC_PREFIX`. Use the deploy form's topic fields so the canvas draws the lines.
+5. **Check it:** `owlcoders_health_clean` gets events, and after a few minutes `owlcoders_alerts` gets a `sensor_fault` for **TG05**, the stuck coolant-temperature sensor.
+
+### Blocks 3 to 8
+These come in the next layers (L1 to L4). Each app's folder has its own README section.
+
+## Testing locally without Condense
+```bash
+# simulator → signal guard, no Kafka at all
+cd apps/tg-simulator && npm install
+LOCAL_DRY_RUN=1 TICK_MS=0 MAX_TICKS=700 node index.js 2>/dev/null | LOCAL_DRY_RUN=1 python ../tg-signal-guard/app.py > out.jsonl
+```
+
+To test against the real shared Kafka from a laptop:
+```bash
+cp .env.example .env      # then fill in values from the portal; .env is gitignored
+cd apps/tg-simulator && node index.js
+```
+The `.env` file is read automatically.
+
+## Fault-injection API
+Requires **Expose HTTP** to be on.
+```
+GET  /health    GET /state
+POST /inject    {"asset_id":"TG06","fault":"tyre_leak","severity":0.6}
+                faults: coolant_leak | alternator | oil_pump | tyre_leak | stuck_sensor | thermostat
+POST /dispatch  {"asset_id":"TG07","cargo_t":25,"reason":"Relief for TG04"}
+POST /reset
+```
