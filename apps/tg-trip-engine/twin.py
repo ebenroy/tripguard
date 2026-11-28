@@ -35,6 +35,8 @@ class TwinInput:
     thermal_offset: float = 0.0
     derate_kmh: float | None = None
     total_km: float = 0.0
+    lat: float | None = None
+    lon: float | None = None
 
 
 @dataclass

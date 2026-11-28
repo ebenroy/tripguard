@@ -19,10 +19,11 @@
   button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; }
   button:hover { border-color:var(--accent); }
   .clock { font-variant-numeric:tabular-nums; min-width:150px; color:var(--muted); }
-  main { display:grid; grid-template-columns: 1.25fr 1fr; gap:12px; padding:12px; height:calc(100vh - 54px); }
-  .col { display:flex; flex-direction:column; gap:12px; min-height:0; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; min-height:0; }
-  #map { height:46vh; border-radius:8px; }
+  main { display:grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap:12px; padding:12px; align-items:start; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .col { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  #map { height:420px; border-radius:8px; }
   .fleet { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; }
   .truck { border:1px solid var(--line); border-radius:8px; padding:8px; cursor:pointer; }
   .truck.sel { border-color:var(--accent); }
@@ -40,12 +41,12 @@
   table { width:100%; border-collapse:collapse; font-size:13px; }
   td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; }
   th { color:var(--muted); font-weight:500; }
-  .feed { overflow:auto; max-height:22vh; font-size:13px; }
+  .feed { overflow:auto; max-height:260px; font-size:13px; }
   .feed div { padding:4px 0; border-bottom:1px solid var(--line); }
   .feed .t { color:var(--muted); font-variant-numeric:tabular-nums; margin-right:6px; }
-  .k-warn{color:var(--watch)} .k-dtc{color:var(--crit)} .k-sensor{color:#b59bff} .k-cmd{color:var(--accent)}
+  .k-wo{color:#2fbf71;font-weight:600} .k-warn{color:var(--watch)} .k-dtc{color:var(--crit)} .k-sensor{color:#b59bff} .k-cmd{color:var(--accent)}
   .note { color:var(--muted); font-size:12px; }
-  canvas { max-height:24vh; }
+  .chartbox { position:relative; height:240px; }
 </style>
 </head>
 <body>
@@ -62,8 +63,10 @@
   </section>
   <section class="col">
     <div class="card" id="detail"></div>
-    <div class="card"><h2>Health projected along the road ahead (median of 300 simulations)</h2><canvas id="chart"></canvas>
+    <div class="card"><h2>Health projected along the road ahead (median of 300 simulations)</h2><div class="chartbox"><canvas id="chart"></canvas></div>
       <div class="note">Bars show road grade (%). The red dashed line is the engine-temperature limit where the truck must stop (118 °C).</div></div>
+    <div class="card"><h2>What should the dispatcher do? (expected cost of each action)</h2><table id="opts"></table>
+      <div class="note">Expected cost = cost of the action + P(breakdown) × breakdown cost (tow, downtime, late penalty, cascade repair). All ₹ figures are editable assumptions.</div></div>
     <div class="card"><h2>Beat-the-DTC scoreboard</h2><table id="score"></table></div>
   </section>
 </main>
@@ -145,6 +148,15 @@ function render() {
     chart.data.datasets[4].data = pr.map(p => p.grade);
     chart.update();
   }
+  // options / decision
+  const ot = document.getElementById("opts");
+  const fo = frameAt(sel, t);
+  if (fo && fo.options && fo.options.length) {
+    const inr = x => "₹" + Math.round(x).toLocaleString("en-IN");
+    ot.innerHTML = `<tr><th>Action</th><th>P(breakdown)</th><th>Expected cost</th></tr>` + fo.options.map((o, i) =>
+      `<tr style="${i === 0 ? "background:#16301f" : ""}"><td>${i === 0 ? "✅ " : ""}<b>${o.action}</b><div class="note">${o.label}</div></td><td>${Math.round(o.p_breakdown * 100)}%</td><td><b>${inr(o.expected_cost_inr)}</b></td></tr>`).join("")
+      + `<tr><td colspan="3" style="color:#2fbf71">Recommended: ${fo.decision.label} — saves <b>${inr(fo.decision.saving_vs_continue_inr)}</b> vs continuing</td></tr>`;
+  } else ot.innerHTML = `<tr><td class="note">${fo && fo.status === "BROKEN_DOWN" ? "Truck broke down — in the real deployment the recommended action would have been taken earlier." : "No action needed: the truck is expected to finish its trip."}</td></tr>`;
   // scoreboard
   const rows = ids.map(a => { const fs = byAsset[a] || []; let last = null; for (const x of fs) if (x.timestamp <= t) last = x; const sb = (last && last.scoreboard) || {};
     const w = sb.first_warning, b = sb.baseline_alert, fl = sb.failure;

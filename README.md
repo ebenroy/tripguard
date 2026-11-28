@@ -24,7 +24,7 @@ That's 8 blocks, within the workspace limit of 10, and 9 topics, within the cap 
 | L0 | Simulator and Signal Guard, data flowing through Condense | ✅ code written and tested offline · ⏳ deploy |
 | L1 | DTC baseline, wear estimator, Beat-the-DTC evaluation | ✅ code + offline-tested (3 runs: warnings 230–290 sim-min / ~250–290 km before the DTC, 0 false alarms) · ⏳ deploy |
 | L2 | Trip-aware Monte Carlo survival, failure point, Adaptive Telemetry | ✅ code + offline-tested (5 runs: TG01 flagged ~km 360 with failure predicted at Khambatki Ghat km 763 vs actual 762–764, ~370–400 km before the DTC; 0 false alarms) · ⏳ deploy |
-| L3 | Chain-reaction model and ₹ decision | ⏳ |
+| L3 | ₹ decision (Continue / Derate / Divert / Swap) with cascade repair costs, dispatcher (work orders, dashboard feed) | ✅ code + offline-tested (TG01 → divert to Hubballi km 410, ₹4.6k vs ₹85k–1.5L continuing; fleet ~₹2.2L saved in one run) · ⏳ deploy |
 | L4 | Re-planning (divert or swap), Adaptive Telemetry loop, dashboard polish | ⏳ |
 
 ## Repository layout
@@ -35,7 +35,9 @@ That's 8 blocks, within the workspace limit of 10, and 9 topics, within the cap 
 | `apps/tg-dtc-baseline/` | Python transform. The "today's system" fault-code and threshold rule. |
 | `apps/tg-wear-estimator/` | Python transform. Effort-normalised wear rate per part, with uncertainty. |
 | `apps/tg-trip-engine/` | Python transform. Route-ahead Monte Carlo digital twin: P(survive), failure point, chain, Beat-the-DTC scoreboard, Adaptive Telemetry commands. |
+| `apps/tg-dispatcher/` | Python transform. Work orders, watchlist and critical alerts, and the single dashboard feed (replaces Split). |
 | `tools/evaluate.py` | Beat-the-DTC scoring from a captured stream. |
+| `tools/replay_dashboard.py` | Builds `docs/replay.html`, a playback of a captured run. |
 | `shared/tg_kafka.py` | Shared Kafka helper, copied into each Python app by `tools/sync_shared.py`. |
 | `docs/DEPLOY.md` | Limits, topics, blocks and step-by-step deployment. |
 

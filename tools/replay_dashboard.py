@@ -24,12 +24,15 @@ for line in open(src, encoding="utf-8"):
     elif tp.endswith("decisions") and et == "trip_risk":
         frames.append({k: v.get(k) for k in ("asset_id", "timestamp", "status", "route_km", "total_km", "lat", "lon", "near_place",
                                              "p_survive", "risk_level", "fail_km", "fail_place", "fail_component", "chain", "fail_eta",
-                                             "projection", "scoreboard", "high_res", "speed_kmh")})
+                                             "projection", "scoreboard", "high_res", "speed_kmh", "options", "decision")})
     elif tp.endswith("alerts") and v.get("status") == "OPEN":
         if et == "sensor_fault":
             feed.append({"t": v["timestamp"], "a": v["asset_id"], "kind": "sensor", "msg": f"{v['part']}: {v['kind']} — {v['recommendation']}"})
         else:
             feed.append({"t": v["timestamp"], "a": v["asset_id"], "kind": "dtc", "msg": f"Fault code {v['dtc']} — {v['description']} (today's system alerts now)"})
+    elif tp.endswith("dashboard_feed") and v.get("channel") == "work_order":
+        feed.append({"t": v["timestamp"], "a": v["asset_id"], "kind": "wo",
+                     "msg": f"{v['work_order_id']} issued: {v['label']} — saves ₹{v.get('saving_vs_continue_inr', 0):,} vs continuing"})
     elif tp.endswith("commands"):
         feed.append({"t": None, "a": v["asset_id"], "kind": "cmd", "msg": f"Adaptive Telemetry → {v['mode']} ({v.get('reason','')})"})
     elif tp.endswith("vehicle_health"):

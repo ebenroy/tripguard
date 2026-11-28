@@ -16,6 +16,9 @@ import time
 from typing import Callable, Iterable
 
 DRY = os.getenv("LOCAL_DRY_RUN") == "1"
+if DRY:  # pipes on Windows default to cp1252; the simulator writes UTF-8 (e.g. "→" in place names)
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
 PASSTHROUGH = os.getenv("LOCAL_PASSTHROUGH", "1") == "1"
 PREFIX = os.getenv("TOPIC_PREFIX", "owlcoders_")
 

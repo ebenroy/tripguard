@@ -139,3 +139,32 @@ python tools/evaluate.py out.jsonl
  | python apps/tg-dtc-baseline/app.py | python apps/tg-wear-estimator/app.py | python apps/tg-trip-engine/app.py > out.jsonl
 python tools/evaluate.py out.jsonl
 ```
+
+### Block 6: tg-dispatcher (L3)
+| Reads | Writes | Extra ENV |
+|---|---|---|
+| `owlcoders_decisions`, `owlcoders_alerts` | `owlcoders_dashboard_feed` | `APP_NAME=tg-dispatcher` |
+
+`dashboard_feed` messages carry a `channel` field:
+- `vehicle_state`
+- `work_order`
+- `critical`
+- `watchlist`
+- `alert`
+- `fleet_summary`
+
+The trip engine's ₹ assumptions can be overridden with an ENV on tg-trip-engine, `COSTS_JSON`. For example: `{"downtime_per_day_inr":20000}`.
+
+### Blocks 7 and 8: Library connectors
+1. **Apache Kafka to NATS**
+   - Kafka side: bootstrap and SASL values from the portal, topic `owlcoders_dashboard_feed`, consumer group `owlcoders_nats_bridge`.
+   - NATS side: Condense's embedded NATS. Its details are in Core → Broker Registry.
+2. **NATS to MongoDB**
+   - NATS: the same stream and subjects.
+   - MongoDB: an Atlas free cluster, database `tripguard`, collection `feed`.
+
+### Replay viewer (no Condense needed)
+```bash
+python tools/replay_dashboard.py out.jsonl docs/replay.html
+```
+Open `docs/replay.html` in any browser.

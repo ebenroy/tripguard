@@ -6,6 +6,7 @@ Ground truth comes from the simulator's _sim.failure field — used here ONLY fo
 """
 import json
 import sys
+sys.stdout.reconfigure(encoding="utf-8")
 from datetime import datetime
 
 

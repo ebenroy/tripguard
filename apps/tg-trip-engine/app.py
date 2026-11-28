@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from tg_kafka import Bus, log
+from decide import COSTS, evaluate
 from twin import TwinInput, simulate
 
 APP = "tg-trip-engine"
@@ -28,6 +29,7 @@ N_SAMPLES = int(os.getenv("MC_SAMPLES", "300"))
 RUN_EVERY_SIM_S = float(os.getenv("RUN_EVERY_SIM_S", "400"))
 WARN_P = float(os.getenv("WARN_P_SURVIVE", "0.6"))
 HIGHRES_P = float(os.getenv("HIGHRES_BELOW_P", "0.85"))
+DECIDE_BELOW_P = float(os.getenv("DECIDE_BELOW_P", "0.8"))
 
 
 def ts(s):
@@ -119,16 +121,24 @@ class Engine:
                 return (0.0, 0.0)
             return (s.get("rate_per_unit") or 0.0, s.get("rate_se") or 0.0)
 
+        g = self.gps.get(a, {})
+        lat, lon = (g.get("gps") or {}).get("latitude"), (g.get("gps") or {}).get("longitude")
+        options, decision = [], None
         if status == "DRIVING":
             segs = [s for s in plan["segments"] if s["km_end"] > pos]
             T0 = cs.get("engine_temp_c") or 90.0
-            res = simulate(TwinInput(
+            tin = TwinInput(
                 pos_km=pos, sim_time_s=t, segments=segs, cargo_t=plan.get("cargo_t") or 20,
                 coolant_level=val("cooling") or 95, engine_temp=T0, oil_index=val("lubrication"),
                 alternator_v=val("charging"), battery_v=val("battery"), min_tyre=val("tyres"),
                 rates={c: rate(c) for c in ("cooling", "lubrication", "charging", "tyres")},
-                thermal_offset=self.offset[a], total_km=plan.get("total_km", 0)), n=N_SAMPLES, rng=self.rng)
+                thermal_offset=self.offset[a], total_km=plan.get("total_km", 0), lat=lat, lon=lon)
+            res = simulate(tin, n=N_SAMPLES, rng=self.rng)
             p = res.p_survive
+            if p < DECIDE_BELOW_P and res.fail_component:
+                idle = [{"asset_id": x, "lat": (gg.get("gps") or {}).get("latitude"), "lon": (gg.get("gps") or {}).get("longitude")}
+                        for x, gg in self.gps.items() if x != a and gg.get("status") == "IDLE" and (gg.get("gps") or {}).get("latitude")]
+                options, decision = evaluate(tin, res, plan, self.workshops, idle, t, self.rng)
         else:
             res = None
             p = 0.0 if status == "BROKEN_DOWN" else 1.0
@@ -141,7 +151,6 @@ class Engine:
             log(APP, f"WARNING {a} @ {pos:.0f} km: P(survive)={p:.2f}, likely {res.fail_component} at {res.fail_place} km {res.fail_km} degrading={deg}")
         self.adaptive_telemetry(a, p, status)
 
-        g = self.gps.get(a, {})
         out = {
             "schema_version": "1.0", "event_type": "trip_risk", "asset_id": a, "trip_id": plan.get("trip_id"),
             "timestamp": cs["timestamp"], "status": status, "route_id": plan.get("route_id"), "route_name": plan.get("route_name"),
@@ -158,8 +167,11 @@ class Engine:
             "components": {c: {k: v for k, v in (s or {}).items() if k in ("value", "threshold", "unit", "part", "rate_per_unit", "degrading", "km_to_threshold", "status")} for c, s in comps.items()},
             "thermal_offset_c": round(self.offset[a], 2), "high_res": self.highres[a],
             "scoreboard": self._score_view(sc),
+            "options": options, "decision": decision,
             "model": {"type": "route-ahead Monte Carlo digital twin", "samples": N_SAMPLES},
         }
+        if decision:
+            sc["savings"] = decision.get("saving_vs_continue_inr", 0)
         self.bus.send(OUT_DEC, a, out)
 
     def _score_view(self, sc):
