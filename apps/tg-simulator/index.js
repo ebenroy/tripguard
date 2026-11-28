@@ -2,6 +2,7 @@
 // Built on the Condense Library "Data Simulator" (organizers' starter template, declared in README):
 // same official vehicle_health / fleet_telemetry schema, extended with routes, road stress,
 // cascade failures, sensor faults, a fault-injection HTTP API and Adaptive Telemetry.
+import fs from "node:fs";
 import http from "node:http";
 import "dotenv/config";
 import { TRUCKS, WORKSHOPS, FAULT_TYPES, routeFor } from "./src/fleet.js";
@@ -61,11 +62,19 @@ let tickNo = 0;
 async function tick() {
   tickNo++;
   simMs += SIM_DT * 1000;
+  pollCommandFile();
   const health = [];
   const telem = [];
+  const maint = [];
   for (const s of fleet) {
     const prevStatus = s.status;
     const ctx = step(s, SIM_DT, simMs);
+    if (s.repaired) {
+      maint.push({ key: s.truck.asset_id, value: { schema_version: "1.0", event_type: "maintenance_record", asset_id: s.truck.asset_id,
+        timestamp: new Date(simMs).toISOString(), parts: s.repaired, ...(s.serviceLog || []).slice(-1)[0] } });
+      console.error(`[sim] ${s.truck.asset_id} repaired ${s.repaired.join(",")} at km ${s.km.toFixed(0)}`);
+      s.repaired = null;
+    }
     const highRes = Date.now() < s.highResUntil;
     const due = highRes || tickNo % NORMAL_EVERY === 0 || s.status !== prevStatus;
     if (!due) continue;
@@ -74,7 +83,7 @@ async function tick() {
     if (s.status !== prevStatus) refsDue = true;
   }
   if (refsDue || tickNo % 60 === 0) { refsDue = false; await publishRefs(); }
-  await pub.sendBatch([{ topic: T.health, messages: health }, { topic: T.fleet, messages: telem }]);
+  await pub.sendBatch([{ topic: T.trips, messages: maint }, { topic: T.health, messages: health }, { topic: T.fleet, messages: telem }]);
   if (!cfg.dryRun && tickNo % 15 === 0) {
     const line = fleet.map((s) => `${s.truck.asset_id}:${s.status}@${s.km.toFixed(0)}km`).join(" ");
     console.log(`[sim] ${new Date(simMs).toISOString()} sent=${pub.sent} ${line}`);
@@ -82,14 +91,50 @@ async function tick() {
   if (MAX_TICKS && tickNo >= MAX_TICKS) { console.error("[sim] MAX_TICKS reached"); process.exit(0); }
 }
 
-// Adaptive Telemetry: {"asset_id":"TG01","mode":"HIGH_RES","ttl_s":600}
+// Commands from the cloud side (topic <prefix>commands):
+//  Adaptive Telemetry  {"asset_id":"TG01","mode":"HIGH_RES","ttl_s":600}
+//  L4 actions          {"event_type":"dispatch_command","asset_id":"TG01","action":"DIVERT","stop_km":410,"part":"coolant_hose","repair_hours":2.5}
+//                      {"event_type":"dispatch_command","asset_id":"TG04","action":"SWAP","relief_truck":"TG07","cargo_t":24,...}
 function onCommand(cmd) {
   const s = byId(cmd.asset_id);
   if (!s) return;
   if (cmd.mode === "HIGH_RES") s.highResUntil = Date.now() + 1000 * Number(cmd.ttl_s || 600);
   else if (cmd.mode === "NORMAL") s.highResUntil = 0;
   if (cmd.derate_kmh !== undefined) s.derateKmh = cmd.derate_kmh || null;
-  console.log(`[cmd] ${cmd.asset_id} -> ${cmd.mode || ""} ${cmd.derate_kmh !== undefined ? "derate=" + cmd.derate_kmh : ""}`);
+  if (cmd.event_type === "dispatch_command" && s.status === "DRIVING") {
+    if (cmd.action === "DIVERT" || cmd.action === "SWAP") {
+      // a stop already behind us means "pull in at the next possible place" (command latency)
+      s.plannedStop = { km: Math.max(Number(cmd.stop_km), s.km), part: cmd.part, workshop: cmd.workshop, repairHours: Number(cmd.repair_hours || 2.5) };
+    }
+    if (cmd.action === "SWAP" && cmd.relief_truck) {
+      const r = byId(cmd.relief_truck);
+      if (r && r.status === "IDLE") {
+        r.truck = { ...r.truck, cargo_t: Number(cmd.cargo_t || 20), story: `Relief truck for ${cmd.asset_id} (${cmd.work_order_id || "swap"})` };
+        r.status = "DRIVING"; r.departMs = simMs; refsDue = true;
+      }
+    }
+  }
+  console.error(`[cmd] ${cmd.asset_id} -> ${cmd.mode || cmd.action || ""}${cmd.derate_kmh !== undefined ? " derate=" + cmd.derate_kmh : ""}`);
+}
+
+// Offline closed loop (LOCAL_DRY_RUN): read commands appended to a file by the downstream pipe.
+let cmdOffset = 0;
+function pollCommandFile() {
+  const f = env.COMMANDS_FILE;
+  if (!f || !fs.existsSync(f)) return;
+  const size = fs.statSync(f).size;
+  if (size <= cmdOffset) return;
+  const fd = fs.openSync(f, "r");
+  const buf = Buffer.alloc(size - cmdOffset);
+  fs.readSync(fd, buf, 0, buf.length, cmdOffset);
+  fs.closeSync(fd);
+  const text = buf.toString("utf8");
+  const lastNl = text.lastIndexOf("\n");
+  if (lastNl < 0) return;
+  cmdOffset += Buffer.byteLength(text.slice(0, lastNl + 1));
+  for (const line of text.slice(0, lastNl).split("\n")) {
+    try { const m = JSON.parse(line); if (m.topic === T.commands) onCommand(m.value); } catch { /* partial line */ }
+  }
 }
 
 // --- Fault-injection / control API (enable "Expose HTTP" in Condense) ---------

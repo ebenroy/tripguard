@@ -25,7 +25,7 @@ That's 8 blocks, within the workspace limit of 10, and 9 topics, within the cap 
 | L1 | DTC baseline, wear estimator, Beat-the-DTC evaluation | ✅ code + offline-tested (3 runs: warnings 230–290 sim-min / ~250–290 km before the DTC, 0 false alarms) · ⏳ deploy |
 | L2 | Trip-aware Monte Carlo survival, failure point, Adaptive Telemetry | ✅ code + offline-tested (5 runs: TG01 flagged ~km 360 with failure predicted at Khambatki Ghat km 763 vs actual 762–764, ~370–400 km before the DTC; 0 false alarms) · ⏳ deploy |
 | L3 | ₹ decision (Continue / Derate / Divert / Swap) with cascade repair costs, dispatcher (work orders, dashboard feed) | ✅ code + offline-tested (TG01 → divert to Hubballi km 410, ₹4.6k vs ₹85k–1.5L continuing; fleet ~₹2.2L saved in one run) · ⏳ deploy |
-| L4 | Re-planning (divert or swap), Adaptive Telemetry loop, dashboard polish | ⏳ |
+| L4 | Closed loop: dispatcher sends DIVERT/SWAP commands, trucks stop at the workshop, get repaired and continue; work-order lifecycle; breakdowns-avoided KPI | ✅ code + offline-tested (same scenario: actions OFF = 3 breakdowns; actions ON = 0 breakdowns, 3 avoided, 0 false alarms) · ⏳ deploy · ⏳ live dashboard |
 
 ## Repository layout
 | Path | Contents |

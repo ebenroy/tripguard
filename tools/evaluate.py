@@ -27,7 +27,7 @@ def lead(w, b):
 
 
 def main(path):
-    l1, l2, base, fail, trucks, pred = {}, {}, {}, {}, set(), {}
+    l1, l2, base, fail, trucks, pred, wo = {}, {}, {}, {}, set(), {}, {}
     for line in open(path, encoding="utf-8"):
         if not line.startswith("{"):
             continue
@@ -46,6 +46,8 @@ def main(path):
                 fw = st.get("first_warning")
                 if fw and (a not in l1 or t(fw["timestamp"]) < t(l1[a]["timestamp"])):
                     l1[a] = fw
+        elif tp.endswith("dashboard_feed") and v.get("channel") == "work_order":
+            wo[a] = v
         elif tp.endswith("decisions") and v.get("event_type") == "trip_risk":
             fw = (v.get("scoreboard") or {}).get("first_warning")
             if fw and a not in l2:
@@ -61,9 +63,13 @@ def main(path):
         p = pred.get(a)
         ps = f"{p[0]} km{p[1]}" if p else ""
         print(f"{a:6} {fmt(l1.get(a)):16} {fmt(l2.get(a)):16} {fmt(base.get(a)):16} {fs:26} {lead(l1.get(a), base.get(a)):16} {lead(l2.get(a), base.get(a)):16} {ps}")
-        if l2.get(a) and not f and not base.get(a):
+        w = wo.get(a)
+        if w and w.get("status") == "COMPLETED":
+            print(f"{'':6} ↳ {w['work_order_id']} {w['action']} at {w.get('workshop')} (km {w.get('at_km')}) — repaired, breakdown avoided")
+        if l2.get(a) and not f and not base.get(a) and not (w and w.get("status") == "COMPLETED"):
             fa += 1
-    print(f"\nL2 possible false alarms (warned, no DTC, no failure): {fa}")
+    done = sum(1 for x in wo.values() if x.get("status") == "COMPLETED")
+    print(f"\nbreakdowns: {len(fail)} · avoided by repair: {done} · L2 false alarms (warned, nothing wrong): {fa}")
 
 
 if __name__ == "__main__":

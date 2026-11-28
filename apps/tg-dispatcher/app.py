@@ -1,7 +1,8 @@
 """TripGuard Dispatcher — custom TRANSFORM on Condense (replaces the Split utility).
 
 in : <prefix>decisions (trip_risk with options/decision), <prefix>alerts (sensor faults, baseline DTC alerts)
-out: <prefix>dashboard_feed — ONE topic (10-topic cap) carrying everything the dashboard needs, routed by `channel`:
+out: <prefix>commands       — DIVERT / SWAP actions sent to the vehicle side (closed loop, L4)
+     <prefix>dashboard_feed — ONE topic (10-topic cap) carrying everything the dashboard needs, routed by `channel`:
        vehicle_state  latest state per truck (risk, position, prediction, options)  — "Last Known State"
        work_order     issued once when a DIVERT/SWAP decision is stable
        critical       truck entered CRITICAL risk / broke down
@@ -12,6 +13,7 @@ This topic is bridged to NATS by the Library "Apache Kafka to NATS" connector, t
 """
 from __future__ import annotations
 
+import os
 import time
 from collections import defaultdict
 
@@ -20,6 +22,8 @@ from tg_kafka import Bus, log
 APP = "tg-dispatcher"
 OUT = "dashboard_feed"
 STABLE_N = 2  # same recommended action N times in a row before a work order is issued
+ACT = os.getenv("ACT_ON_DECISIONS", "1") == "1"  # 0 = advise only (what-if mode)
+REPAIR_HOURS = float(os.getenv("REPAIR_HOURS", "2.5"))
 
 
 class Dispatcher:
@@ -80,9 +84,41 @@ class Dispatcher:
             self.wo[a] = wo
             self.emit("work_order", a, wo)
             log(APP, f"{wo['work_order_id']} {a} {act}: {dec.get('label')} saves ₹{dec.get('saving_vs_continue_inr')}")
+            if ACT:
+                self.act(a, wo, ev)
+
+        # work-order lifecycle follows the truck: ISSUED -> IN_PROGRESS (at workshop) -> COMPLETED (back on the road)
+        wo = self.wo.get(a)
+        if wo:
+            st = ev.get("status")
+            nxt = None
+            if wo["status"] == "ISSUED" and st == "AT_WORKSHOP":
+                nxt = "IN_PROGRESS"
+            elif wo["status"] == "IN_PROGRESS" and st in ("DRIVING", "ARRIVED"):
+                nxt = "COMPLETED"
+            elif wo["status"] in ("ISSUED", "IN_PROGRESS") and st == "BROKEN_DOWN":
+                nxt = "FAILED_BEFORE_SERVICE"
+            if nxt:
+                wo.update(status=nxt, timestamp=ev["timestamp"], at_km=ev.get("route_km"),
+                          breakdown_avoided=(nxt == "COMPLETED"))
+                self.emit("work_order", a, dict(wo))
+                log(APP, f"{wo['work_order_id']} {a} -> {nxt}")
 
         if time.time() - self.last_summary > 3:
             self.summary(ev["timestamp"])
+
+    def act(self, a, wo, ev):
+        """Send the decision to the vehicle side (commands topic). Never touches real vehicles:
+        in this sandbox the receiver is our simulator; in production this would be a dispatcher/driver app."""
+        cmd = {"event_type": "dispatch_command", "asset_id": a, "action": wo["action"], "work_order_id": wo["work_order_id"],
+               "issued_at": time.time()}
+        if wo["action"] == "DIVERT":
+            cmd.update(stop_km=wo["workshop_km"], workshop=wo["workshop"], part=wo["part"], repair_hours=REPAIR_HOURS)
+        elif wo["action"] == "SWAP":
+            cmd.update(relief_truck=wo.get("relief_truck"), cargo_t=ev.get("cargo_t") or 20, part=wo["part"],
+                       stop_km=min(float(ev.get("route_km") or 0) + 15, float(ev.get("total_km") or 1e9)), repair_hours=REPAIR_HOURS)
+        self.bus.send("commands", a, cmd)
+        log(APP, f"command -> {a}: {wo['action']}")
 
     def summary(self, ts):
         self.last_summary = time.time()
@@ -95,13 +131,15 @@ class Dispatcher:
             "at_risk": sum(1 for t in trucks if t.get("risk_level") in ("HIGH", "CRITICAL") and t.get("status") == "DRIVING"),
             "broken_down": sum(1 for t in trucks if t.get("status") == "BROKEN_DOWN"),
             "work_orders": len(self.wo), "saved_inr": saved,
+            "breakdowns_avoided": sum(1 for w in self.wo.values() if w.get("breakdown_avoided")),
+            "in_service": sum(1 for t in trucks if t.get("status") == "AT_WORKSHOP"),
             "avg_lead_km": round(sum(leads) / len(leads), 1) if leads else None,
             "high_res_trucks": [t["asset_id"] for t in trucks if t.get("high_res")],
         })
 
 
 def main():
-    bus = Bus(APP, ["decisions", "alerts"])
+    bus = Bus(APP, ["decisions", "alerts"])  # writes dashboard_feed + commands
     d = Dispatcher(bus)
     bus.run(d.handle)
 

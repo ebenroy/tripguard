@@ -11,7 +11,7 @@ import json
 import sys
 
 src, dst = sys.argv[1], sys.argv[2]
-routes, frames, feed, truths = {}, [], [], {}
+routes, frames, feed, truths, summaries = {}, [], [], {}, []
 for line in open(src, encoding="utf-8"):
     if not line.startswith("{"):
         continue
@@ -31,10 +31,19 @@ for line in open(src, encoding="utf-8"):
         else:
             feed.append({"t": v["timestamp"], "a": v["asset_id"], "kind": "dtc", "msg": f"Fault code {v['dtc']} — {v['description']} (today's system alerts now)"})
     elif tp.endswith("dashboard_feed") and v.get("channel") == "work_order":
-        feed.append({"t": v["timestamp"], "a": v["asset_id"], "kind": "wo",
-                     "msg": f"{v['work_order_id']} issued: {v['label']} — saves ₹{v.get('saving_vs_continue_inr', 0):,} vs continuing"})
+        st = v.get("status")
+        msg = {"ISSUED": f"{v['work_order_id']} issued: {v['label']} — saves ₹{v.get('saving_vs_continue_inr', 0):,} vs continuing",
+               "IN_PROGRESS": f"{v['work_order_id']}: truck reached {v.get('workshop')} — repair in progress",
+               "COMPLETED": f"{v['work_order_id']} completed: repaired at {v.get('workshop')}, back on the road — breakdown avoided ✅",
+               "FAILED_BEFORE_SERVICE": f"{v['work_order_id']}: truck failed before reaching the workshop"}.get(st, st)
+        feed.append({"t": v["timestamp"], "a": v["asset_id"], "kind": "wo", "msg": msg})
+    elif tp.endswith("dashboard_feed") and v.get("channel") == "fleet_summary":
+        summaries.append({k: v.get(k) for k in ("timestamp", "work_orders", "saved_inr", "breakdowns_avoided", "broken_down", "in_service", "avg_lead_km")})
     elif tp.endswith("commands"):
-        feed.append({"t": None, "a": v["asset_id"], "kind": "cmd", "msg": f"Adaptive Telemetry → {v['mode']} ({v.get('reason','')})"})
+        if v.get("mode"):
+            feed.append({"t": None, "a": v["asset_id"], "kind": "cmd", "msg": f"Adaptive Telemetry → {v['mode']} ({v.get('reason','')})"})
+        elif v.get("action"):
+            feed.append({"t": None, "a": v["asset_id"], "kind": "cmd", "msg": f"Command sent to truck: {v['action']} → {v.get('workshop') or v.get('relief_truck')}"})
     elif tp.endswith("vehicle_health"):
         f = (v.get("_sim") or {}).get("failure")
         if f and v["asset_id"] not in truths:
@@ -57,7 +66,7 @@ for fr in frames:
 feed = [e for e in feed if e["t"]]
 feed.sort(key=lambda e: e["t"])
 
-data = json.dumps({"routes": routes, "frames": frames, "feed": feed, "truths": truths}, separators=(",", ":"))
+data = json.dumps({"routes": routes, "frames": frames, "feed": feed, "truths": truths, "summaries": summaries}, separators=(",", ":"))
 html = open(__file__.replace("replay_dashboard.py", "replay_template.html"), encoding="utf-8").read().replace("/*__DATA__*/null", data)
 open(dst, "w", encoding="utf-8").write(html)
 print(f"wrote {dst}: {len(frames)} frames, {len(feed)} feed events, {len(routes)} routes, {len(data)//1024} KB")

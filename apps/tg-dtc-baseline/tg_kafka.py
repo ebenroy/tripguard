@@ -80,6 +80,7 @@ class Bus:
         self.stats["out"] += 1
         if DRY:
             sys.stdout.write(json.dumps({"topic": t, "key": key, "value": value}) + "\n")
+            sys.stdout.flush()  # keep the offline closed loop responsive
             return
         try:
             self.producer.produce(t, key=(key or "").encode(), value=json.dumps(value).encode())
@@ -100,6 +101,7 @@ class Bus:
                     continue
                 if PASSTHROUGH:  # offline chaining: forward every input so later apps see all topics
                     sys.stdout.write(line + "\n")
+                    sys.stdout.flush()
                 try:
                     m = json.loads(line)
                     if m.get("topic") not in self.in_topics:

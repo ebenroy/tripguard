@@ -168,3 +168,18 @@ The trip engine's ₹ assumptions can be overridden with an ENV on tg-trip-engin
 python tools/replay_dashboard.py out.jsonl docs/replay.html
 ```
 Open `docs/replay.html` in any browser.
+
+### L4: closed loop
+- tg-dispatcher writes **`dispatch_command`** messages (DIVERT or SWAP) to `owlcoders_commands`. tg-simulator reads that topic and:
+  - stops the truck at the workshop (`AT_WORKSHOP`) and repairs the part
+  - publishes a `maintenance_record` on `owlcoders_reference`
+  - lets the truck continue its trip
+- The Wear Estimator resets the repaired part's trend when it sees the `maintenance_record`.
+- Set **`ACT_ON_DECISIONS=0`** on tg-dispatcher for advise-only mode, which is useful for an A/B demo.
+- Run the full loop offline. The simulator polls a commands file instead of Kafka:
+```bash
+bash tools/run_offline.sh out.jsonl 700 40 1     # actions on
+bash tools/run_offline.sh off.jsonl 700 40 0     # actions off, for comparison
+python tools/evaluate.py out.jsonl
+python tools/replay_dashboard.py out.jsonl docs/replay.html
+```

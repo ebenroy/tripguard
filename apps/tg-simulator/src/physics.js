@@ -71,6 +71,26 @@ function ambientNow(route, zone, simMs) {
   return route.ambientBase + zone.ambientDelta + 6 * Math.sin(((hourIST - 9) / 24) * 2 * Math.PI);
 }
 
+// Workshop repair: removes the fault behind `part` and restores the component. Returns repaired parts.
+export function repair(s, part) {
+  const fixed = [part];
+  if (part === "coolant_hose" || part === "radiator" || part === "thermostat") {
+    delete s.faults.coolant_leak; delete s.faults.thermostat;
+    s.cooling.coolant_level_pct = 95;
+  } else if (part === "oil_pump") {
+    delete s.faults.oil_pump; s.oilPumpWear = 0;
+  } else if (part === "alternator" || part === "battery") {
+    delete s.faults.alternator;
+    s.electrical.alternator_voltage = 14.2; s.electrical.battery_voltage = Math.max(s.electrical.battery_voltage, 12.4);
+    fixed.push("battery");
+  } else if (part === "tyre") {
+    if (s.faults.tyre_leak) { s.tyreCold[s.faults.tyre_leak.wheel] = 100; delete s.faults.tyre_leak; }
+  } else if (part === "ect_sensor") {
+    delete s.faults.stuck_sensor;
+  }
+  return fixed;
+}
+
 // Advance one tick of `dt` simulated seconds at simulated time simMs.
 export function step(s, dt, simMs) {
   s.tick++;
@@ -78,6 +98,20 @@ export function step(s, dt, simMs) {
   const len = routeLength(route);
 
   if (s.status === "WAITING" && simMs >= s.departMs) s.status = "DRIVING";
+
+  // --- L4: planned workshop stop (from a DIVERT/SWAP decision) -----------
+  if (s.status === "DRIVING" && s.plannedStop && s.km >= s.plannedStop.km) {
+    s.status = "AT_WORKSHOP";
+    s.serviceUntilMs = simMs + s.plannedStop.repairHours * 3600000;
+    s.speed = 0;
+  }
+  if (s.status === "AT_WORKSHOP" && simMs >= s.serviceUntilMs) {
+    s.repaired = repair(s, s.plannedStop.part);
+    s.serviceLog = [...(s.serviceLog || []), { part: s.plannedStop.part, workshop: s.plannedStop.workshop, km: round(s.km, 1), at: new Date(simMs).toISOString() }];
+    s.plannedStop = null;
+    s.derateKmh = null;
+    s.status = s.km >= len ? "ARRIVED" : "DRIVING";
+  }
 
   const zone = zoneAt(route, s.km);
   const ambient = ambientNow(route, zone, simMs);

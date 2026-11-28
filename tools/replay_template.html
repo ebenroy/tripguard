@@ -31,7 +31,8 @@
   .truck .p { font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
   .truck .r { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pill { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:600; }
-  .OK{background:#1d3b2a;color:var(--ok)} .WATCH{background:#3d3418;color:var(--watch)} .HIGH{background:#40261a;color:var(--high)} .CRITICAL,.BROKEN_DOWN{background:#45191b;color:var(--crit)} .ARRIVED{background:#1d2b40;color:var(--accent)} .IDLE,.WAITING{background:#262a33;color:var(--muted)}
+  .OK{background:#1d3b2a;color:var(--ok)} .WATCH{background:#3d3418;color:var(--watch)} .HIGH{background:#40261a;color:var(--high)} .CRITICAL,.BROKEN_DOWN{background:#45191b;color:var(--crit)} .ARRIVED{background:#1d2b40;color:var(--accent)} .AT_WORKSHOP{background:#1f2f2a;color:#5fd3a3}
+  .kpis { display:flex; gap:18px; margin-left:24px; } .kpi b { display:block; font-size:18px; } .kpi span { color:var(--muted); font-size:11.5px; } .IDLE,.WAITING{background:#262a33;color:var(--muted)}
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 8px; font-weight:600; }
   .detail-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
   .big { font-size:30px; font-weight:700; }
@@ -53,6 +54,8 @@
 <header>
   <div><h1>TripGuard: will this truck survive its trip?</h1>
   <div class="sub">Replay of one pipeline run: simulator → Signal Guard → DTC baseline → Wear Estimator → Trip Engine. All data synthetic.</div></div>
+  <div class="kpis"><div class="kpi"><b id="k-avoid">0</b><span>breakdowns avoided</span></div><div class="kpi"><b id="k-bd">0</b><span>broken down</span></div>
+    <div class="kpi"><b id="k-saved">₹0</b><span>expected ₹ saved</span></div><div class="kpi"><b id="k-wo">0</b><span>work orders</span></div></div>
   <div class="ctrl"><button id="play">▶ Play</button><input id="slider" type="range" min="0" value="0" /><span class="clock" id="clock"></span></div>
 </header>
 <main>
@@ -109,6 +112,9 @@ const chart = new Chart(document.getElementById("chart"), {
 function render() {
   const t = times[idx];
   document.getElementById("clock").textContent = ist(t) + " IST (simulated)";
+  let sm = null; for (const x of (D.summaries || [])) { if (x.timestamp <= t) sm = x; else break; }
+  if (sm) { document.getElementById("k-avoid").textContent = sm.breakdowns_avoided || 0; document.getElementById("k-bd").textContent = sm.broken_down || 0;
+    document.getElementById("k-saved").textContent = "₹" + Math.round(sm.saved_inr || 0).toLocaleString("en-IN"); document.getElementById("k-wo").textContent = sm.work_orders || 0; }
   const fleet = document.getElementById("fleet"); fleet.innerHTML = "";
   ids.forEach(a => {
     const f = frameAt(a, t); const r = D.routes[a];
@@ -121,7 +127,7 @@ function render() {
     div.onclick = () => { sel = a; render(); }; fleet.appendChild(div);
     if (f && f.route_km != null) {
       markers[a].setLatLng(f.lat && f.lon ? [f.lat, f.lon] : kmToLatLon(a, f.route_km));
-      markers[a].setStyle({ fillColor: st === "BROKEN_DOWN" ? "#e5484d" : st === "ARRIVED" ? "#6aa6ff" : RISK_COL[f.risk_level] || "#2fbf71" });
+      markers[a].setStyle({ fillColor: st === "BROKEN_DOWN" ? "#e5484d" : st === "ARRIVED" ? "#6aa6ff" : st === "AT_WORKSHOP" ? "#5fd3a3" : RISK_COL[f.risk_level] || "#2fbf71" });
     }
     if (failPins[a]) { map.removeLayer(failPins[a]); delete failPins[a]; }
     if (f && st === "DRIVING" && f.fail_km && f.fail_km.length && f.p_survive < 0.9) {
@@ -156,7 +162,8 @@ function render() {
     ot.innerHTML = `<tr><th>Action</th><th>P(breakdown)</th><th>Expected cost</th></tr>` + fo.options.map((o, i) =>
       `<tr style="${i === 0 ? "background:#16301f" : ""}"><td>${i === 0 ? "✅ " : ""}<b>${o.action}</b><div class="note">${o.label}</div></td><td>${Math.round(o.p_breakdown * 100)}%</td><td><b>${inr(o.expected_cost_inr)}</b></td></tr>`).join("")
       + `<tr><td colspan="3" style="color:#2fbf71">Recommended: ${fo.decision.label} — saves <b>${inr(fo.decision.saving_vs_continue_inr)}</b> vs continuing</td></tr>`;
-  } else ot.innerHTML = `<tr><td class="note">${fo && fo.status === "BROKEN_DOWN" ? "Truck broke down — in the real deployment the recommended action would have been taken earlier." : "No action needed: the truck is expected to finish its trip."}</td></tr>`;
+  } else if (fo && fo.status === "AT_WORKSHOP") ot.innerHTML = `<tr><td style="color:#5fd3a3">🔧 In the workshop — planned repair in progress (work order executing).</td></tr>`;
+  else ot.innerHTML = `<tr><td class="note">${fo && fo.status === "BROKEN_DOWN" ? "Truck broke down — in the real deployment the recommended action would have been taken earlier." : "No action needed: the truck is expected to finish its trip."}</td></tr>`;
   // scoreboard
   const rows = ids.map(a => { const fs = byAsset[a] || []; let last = null; for (const x of fs) if (x.timestamp <= t) last = x; const sb = (last && last.scoreboard) || {};
     const w = sb.first_warning, b = sb.baseline_alert, fl = sb.failure;

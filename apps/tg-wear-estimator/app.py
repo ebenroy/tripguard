@@ -74,6 +74,10 @@ COMPONENTS = {
 }
 
 
+PART_TO_COMPONENTS = {"coolant_hose": ["cooling"], "radiator": ["cooling"], "thermostat": ["cooling"], "oil_pump": ["lubrication"],
+                      "alternator": ["charging", "battery"], "battery": ["battery"], "tyre": ["tyres"]}
+
+
 def ts(ev):
     return datetime.fromisoformat(ev["timestamp"].replace("Z", "+00:00")).timestamp()
 
@@ -110,6 +114,13 @@ class Estimator:
         if topic.endswith(REF_T):
             if ev.get("event_type") == "trip_plan":
                 self.trip_km[ev["asset_id"]] = ev.get("total_km")
+            elif ev.get("event_type") == "maintenance_record":
+                # a repaired component starts a fresh trend — the old wear history no longer applies
+                for part in ev.get("parts", []):
+                    for comp in PART_TO_COMPONENTS.get(part, []):
+                        self.win.pop((ev["asset_id"], comp), None)
+                        self.first_warn.pop((ev["asset_id"], comp), None)
+                log(APP, f"reset trends for {ev['asset_id']} after repair of {ev.get('parts')}")
             return
         if (ev.get("quality") or {}).get("late"):
             return
