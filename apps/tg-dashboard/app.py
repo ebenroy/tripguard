@@ -65,16 +65,11 @@ class State:
         a, et, ch = v.get("asset_id"), v.get("event_type"), v.get("channel")
         if tp.endswith("reference") and et == "trip_plan":
             old = self.routes.get(a)
-            if old and run_no(old["trip_id"]) > run_no(v.get("trip_id")):
-                return  # an older day's plan read late from history
             if not old or old["trip_id"] != v.get("trip_id"):
                 self.warned.discard(a)
             self.routes[a] = {"trip_id": v.get("trip_id"), "name": v["route_name"], "wp": v["waypoints"], "story": v.get("story", ""),
                               "total": v["total_km"], "zones": [s for s in v.get("segments", []) if abs(s.get("grade_pct", 0)) >= 2]}
         elif tp.endswith("dashboard_feed") and ch == "vehicle_state":
-            old = self.frames.get(a)
-            if old and (run_no(old.get("trip_id")), old.get("timestamp") or "") > (run_no(v.get("trip_id")), v.get("timestamp") or ""):
-                return
             self.frames[a] = {"asset_id": a, **{k: v.get(k) for k in FRAME_KEYS}}
             w = (v.get("scoreboard") or {}).get("first_warning")
             if w and (a, v.get("trip_id")) not in self.warned:
@@ -90,8 +85,7 @@ class State:
                    "FAILED_BEFORE_SERVICE": f"{v['work_order_id']}: truck failed before reaching the workshop"}.get(st, str(st))
             self.add_feed(v.get("timestamp"), a, "wo", msg)
         elif tp.endswith("dashboard_feed") and ch == "fleet_summary":
-            if not self.summary or (v.get("timestamp") or "") >= (self.summary.get("timestamp") or ""):
-                self.summary = {k: v.get(k) for k in ("timestamp", "work_orders", "saved_inr", "breakdowns_avoided", "broken_down",
+            self.summary = {k: v.get(k) for k in ("timestamp", "work_orders", "saved_inr", "breakdowns_avoided", "broken_down",
                                                       "in_service", "avg_lead_km", "at_risk", "trucks")}
         elif tp.endswith("dashboard_feed") and ch == "alert":
             if v.get("event_type") == "sensor_fault":

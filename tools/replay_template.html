@@ -211,7 +211,7 @@ if (LIVE) {
   let simUrl = "";
   async function poll() {
     try {
-      const d = await (await fetch("api/state", { cache:"no-store" })).json();
+      const d = await (await fetch((location.pathname.endsWith("/") ? location.pathname : location.pathname + "/") + "api/state", { cache:"no-store" })).json();
       load(d); idx = times.length - 1; render();
       const age = d.live.updated ? Math.round(Date.now() / 1000 - d.live.updated) : null;
       document.getElementById("live").innerHTML = age !== null && age < 30 ? `<span style="color:#2fbf71">●</span> LIVE` : `<span style="color:#e0b341">●</span> waiting for data`;
