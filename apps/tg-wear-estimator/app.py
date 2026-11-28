@@ -28,6 +28,9 @@ WINDOW = int(os.getenv("WINDOW", "12"))
 HALF_LIFE = float(os.getenv("HALF_LIFE_SAMPLES", "6"))
 MIN_SAMPLES = int(os.getenv("MIN_SAMPLES", "6"))
 SIGMA = float(os.getenv("SIGNIFICANCE_SIGMA", "3.0"))
+# hysteresis: a trend must pass SIGMA to start counting as wear, and only stops once it falls below
+# SIGMA_EXIT. Without it a real but noisy trend flickers off and the truck briefly shows 100%.
+SIGMA_EXIT = float(os.getenv("SIGNIFICANCE_SIGMA_EXIT", "1.0"))
 
 
 def _f(ev, grp, field):
@@ -110,6 +113,7 @@ class Estimator:
         self.win = defaultdict(lambda: deque(maxlen=WINDOW))
         self.speed = defaultdict(lambda: 55.0)
         self.first_warn = {}
+        self.latched = set()  # (asset, comp) currently counted as degrading (hysteresis state)
 
     def handle(self, topic, key, ev):
         if topic.endswith(REF_T):
@@ -121,6 +125,7 @@ class Estimator:
                     for comp in PART_TO_COMPONENTS.get(part, []):
                         self.win.pop((ev["asset_id"], comp), None)
                         self.first_warn.pop((ev["asset_id"], comp), None)
+                        self.latched.discard((ev["asset_id"], comp))
                 log(APP, f"reset trends for {ev['asset_id']} after repair of {ev.get('parts')}")
             return
         if (ev.get("quality") or {}).get("late"):
@@ -130,6 +135,7 @@ class Estimator:
             self.cur_trip[asset] = ev.get("trip_id")
             for k in [k for k in self.win if k[0] == asset]: del self.win[k]
             for k in [k for k in self.first_warn if k[0] == asset]: del self.first_warn[k]
+            self.latched = {k for k in self.latched if k[0] != asset}
             self.prev.pop(asset, None)
         t, odo = ts(ev), ev.get("odometer_km") or 0.0
         if asset in self.prev:
@@ -165,7 +171,12 @@ class Estimator:
             if len(pts) >= MIN_SAMPLES:
                 slope, se, y_fit = wls_slope([p[0] for p in pts], [p[1] for p in pts])
                 rate = slope * c["dir"]  # positive = moving towards the threshold (wearing)
-                degrading = rate > c["min_rate"] and rate - SIGMA * se > 0
+                sigma = SIGMA_EXIT if k in self.latched else SIGMA
+                degrading = rate > c["min_rate"] and rate - sigma * se > 0
+                if degrading:
+                    self.latched.add(k)
+                else:
+                    self.latched.discard(k)
                 st.update({"rate_per_unit": round(rate, 5), "rate_se": round(se, 5), "degrading": bool(degrading),
                            "value_fit": round(y_fit, 3)})
                 margin = (y_fit - c["threshold"]) * (-c["dir"])  # distance left to threshold (>0 = not reached)
