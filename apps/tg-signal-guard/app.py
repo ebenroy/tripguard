@@ -47,6 +47,7 @@ def ts(ev) -> float:
 class Guard:
     def __init__(self, bus: Bus):
         self.bus = bus
+        self.cur_trip = {}
         self.hist = defaultdict(lambda: deque(maxlen=STUCK_N))  # (asset, field) -> [(t, value, load)]
         self.last_t = {}  # asset -> last event time
         self.seen = defaultdict(lambda: deque(maxlen=300))
@@ -57,6 +58,11 @@ class Guard:
         if ev.get("event_type") not in (None, "vehicle_health"):
             return
         asset = ev["asset_id"]
+        if ev.get("trip_id") and self.cur_trip.get(asset) != ev.get("trip_id"):  # new trip / new day: start clean
+            self.cur_trip[asset] = ev.get("trip_id")
+            for k in [k for k in self.hist if k[0] == asset]: del self.hist[k]
+            for k in [k for k in self.open if k[0] == asset]: del self.open[k]
+            self.last_t.pop(asset, None)
         t = ts(ev)
         if t in self.seen[asset]:
             return  # exact duplicate (device re-sent) — drop

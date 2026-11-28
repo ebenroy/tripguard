@@ -103,6 +103,7 @@ def wls_slope(x, y):
 class Estimator:
     def __init__(self, bus: Bus):
         self.bus = bus
+        self.cur_trip = {}
         self.trip_km = {}  # asset -> total route km
         self.prev = {}  # asset -> (t, odometer)
         self.u = defaultdict(float)  # (asset, comp) -> cumulative effort units (effort-km or hours)
@@ -125,6 +126,11 @@ class Estimator:
         if (ev.get("quality") or {}).get("late"):
             return
         asset = ev["asset_id"]
+        if ev.get("trip_id") and self.cur_trip.get(asset) != ev.get("trip_id"):
+            self.cur_trip[asset] = ev.get("trip_id")
+            for k in [k for k in self.win if k[0] == asset]: del self.win[k]
+            for k in [k for k in self.first_warn if k[0] == asset]: del self.first_warn[k]
+            self.prev.pop(asset, None)
         t, odo = ts(ev), ev.get("odometer_km") or 0.0
         if asset in self.prev:
             pt, podo = self.prev[asset]

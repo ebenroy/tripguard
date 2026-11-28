@@ -41,10 +41,20 @@ const d = new Date();
 let simStartMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 30); // 06:00 IST
 let simMs = simStartMs;
 let fleet = [];
-function resetFleet() {
+let runNo = 0;
+// A new "day" never rewinds the clock (downstream apps would see old timestamps as late data):
+// it starts at the next 06:00 IST after the current simulated time, with fresh trip ids (…-R<n>).
+function resetFleet(nextDay = false) {
+  if (nextDay) {
+    const day = 86400000;
+    simStartMs = Math.ceil((simMs - 1800000) / day) * day + 1800000; // next 00:30 UTC = 06:00 IST
+  }
   simMs = simStartMs;
-  fleet = TRUCKS.filter((t) => !ONLY || ONLY.includes(t.asset_id)).map((t) => newTruckState(t, routeFor(t), simStartMs));
+  runNo++;
+  fleet = TRUCKS.filter((t) => !ONLY || ONLY.includes(t.asset_id)).map((t) => ({ ...newTruckState(t, routeFor(t), simStartMs), run: runNo }));
 }
+const AUTO_RESET_TICKS = Number(env.AUTO_RESET_TICKS || 30); // 0 = off
+let idleTicks = 0;
 resetFleet();
 const byId = (id) => fleet.find((s) => s.truck.asset_id === id);
 
@@ -63,6 +73,15 @@ async function tick() {
   tickNo++;
   simMs += SIM_DT * 1000;
   pollCommandFile();
+  // live demo loop: once every truck has arrived / broken down, start a new day automatically
+  if (AUTO_RESET_TICKS && fleet.every((s) => ["ARRIVED", "BROKEN_DOWN", "IDLE"].includes(s.status))) {
+    if (++idleTicks >= AUTO_RESET_TICKS) {
+      resetFleet(true);
+      idleTicks = 0;
+      refsDue = true;
+      console.log(`[sim] new day started: run R${runNo} at ${new Date(simMs).toISOString()}`);
+    }
+  } else idleTicks = 0;
   const health = [];
   const telem = [];
   const maint = [];
@@ -172,7 +191,7 @@ const server = http.createServer((req, res) => {
       refsDue = true;
       return json(res, 200, { ok: true });
     }
-    if (req.method === "POST" && req.url === "/reset") { resetFleet(); refsDue = true; return json(res, 200, { ok: true }); }
+    if (req.method === "POST" && req.url === "/reset") { resetFleet(true); refsDue = true; return json(res, 200, { ok: true, run: runNo }); }
     json(res, 404, { error: "routes: GET /health, GET /state, POST /inject, POST /dispatch, POST /reset" });
   });
 });

@@ -132,5 +132,5 @@ export function workshopEvent(w, simStartMs) {
 }
 
 export function tripId(s) {
-  return `${s.truck.asset_id}-${s.route.id}`;
+  return `${s.truck.asset_id}-${s.route.id}-R${s.run || 1}`;
 }

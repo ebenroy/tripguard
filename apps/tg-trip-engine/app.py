@@ -50,6 +50,7 @@ def seg_at(segments, km):
 class Engine:
     def __init__(self, bus: Bus):
         self.bus = bus
+        self.cur_trip = {}
         self.trip = {}
         self.workshops = {}
         self.gps = {}
@@ -95,6 +96,9 @@ class Engine:
     # ------------------------------------------------------------ main step
     def on_state(self, cs):
         a = cs["asset_id"]
+        if cs.get("trip_id") and self.cur_trip.get(a) != cs.get("trip_id"):
+            self.cur_trip[a] = cs.get("trip_id")
+            self.score.pop(a, None); self.last_run.pop(a, None); self.offset.pop(a, None); self.highres.pop(a, None)
         plan = self.trip.get(a)
         if not plan:
             return

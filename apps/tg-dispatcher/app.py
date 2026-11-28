@@ -29,6 +29,7 @@ REPAIR_HOURS = float(os.getenv("REPAIR_HOURS", "2.5"))
 class Dispatcher:
     def __init__(self, bus: Bus):
         self.bus = bus
+        self.cur_trip = {}
         self.last = {}
         self.level = {}
         self.streak = defaultdict(int)
@@ -50,6 +51,9 @@ class Dispatcher:
         if ev.get("event_type") != "trip_risk":
             return
         a = ev["asset_id"]
+        if ev.get("trip_id") and self.cur_trip.get(a) != ev.get("trip_id"):
+            self.cur_trip[a] = ev.get("trip_id")
+            self.wo.pop(a, None); self.level.pop(a, None); self.streak.pop(a, None); self.prev_action.pop(a, None)
         self.last[a] = ev
         dec = ev.get("decision") or {}
         state = {k: ev.get(k) for k in ("timestamp", "trip_id", "status", "route_id", "route_name", "origin", "destination", "route_km", "total_km",

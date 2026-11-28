@@ -43,6 +43,7 @@ def g(ev, grp, field, default):
 class Baseline:
     def __init__(self, bus: Bus):
         self.bus = bus
+        self.cur_trip = {}
         self.streak = defaultdict(int)
         self.open = {}
 
@@ -50,6 +51,10 @@ class Baseline:
         if (ev.get("quality") or {}).get("late"):
             return
         asset = ev["asset_id"]
+        if ev.get("trip_id") and self.cur_trip.get(asset) != ev.get("trip_id"):
+            self.cur_trip[asset] = ev.get("trip_id")
+            for k in [k for k in self.open if k[0] == asset]: del self.open[k]
+            for k in [k for k in self.streak if k[0] == asset]: del self.streak[k]
         codes = set(ev.get("diagnostic_trouble_codes") or [])
         for rule, (desc, comp, pred, dtc) in RULES.items():
             # a suspect sensor can't fire the threshold, and its DTC is ignored too
