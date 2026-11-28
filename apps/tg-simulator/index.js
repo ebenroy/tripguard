@@ -23,7 +23,7 @@ const cfg = {
 const TICK_MS = Number(env.TICK_MS || 2000);
 const SIM_DT = Number(env.SIM_SECONDS_PER_TICK || 90);
 const NORMAL_EVERY = Number(env.NORMAL_EVERY_TICKS || 5);
-const HTTP_PORT = Number(env.HTTP_PORT || env.PORT || 8080);
+const HTTP_PORT = Number(env.HTTP_PORT || env.PORT || env.portNumber || 8080); // Condense "Expose HTTPs" adds portNumber
 const MODE = env.MODE || "tripguard";
 const MAX_TICKS = Number(env.MAX_TICKS || 0); // 0 = run forever (used for local tests)
 const ONLY = env.ONLY_ASSETS ? env.ONLY_ASSETS.split(",") : null;
