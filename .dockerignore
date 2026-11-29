@@ -1,0 +1,5 @@
+apps/tg-simulator/node_modules
+**/__pycache__
+.git
+docs
+tools
