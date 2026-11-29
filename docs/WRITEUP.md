@@ -76,8 +76,9 @@ Every Condense capability we used, where to see it, and our feedback for the Con
 | TG04 | oil pump | km 438 (389–490) | km 448 | 166 km / 2.5 h |
 
 **Live on Condense:** a coolant leak injected from the dashboard into TG06 was caught; work order WO-1041 sent the
-truck to a workshop 190 km into the trip; it stopped, was repaired and drove on. TG01, with three injected faults, was
-flagged 24 km before the conventional tyre-pressure code and swapped to an idle truck.
+truck to a workshop 190 km into the trip; it stopped, was repaired and drove on. A severe tyre leak
+injected into TG01 at km 42 gave a 10 % chance of finishing (failure predicted at km 115); TripGuard chose a SWAP, TG01
+pulled over at km 80.1 with no breakdown, and idle truck TG07 drove out to take the cargo.
 
 ## 5. What live testing taught us
 Running the pipeline live, and checking every dashboard value against the simulator's ground truth, found three bugs that
@@ -87,6 +88,7 @@ offline tests had missed. Each was fixed and re-checked:
 - **A failing truck could flash "100 %".** A real but noisy wear trend dropped below the 3-sigma test for a few readings.
   Fix: hysteresis (a trend starts at 3 sigma and stops only below 1 sigma).
 - **A swapped truck left the workshop unrepaired.** SWAP work orders didn't name the part. Fix: the order now carries it.
+- **A swapped truck broke down 0.1 km before its stop.** The SWAP stop was 15 km ahead. Fix: it pulls over within 2 km; re-tested live, TG01 stopped at km 80.1 with no breakdown and TG07 took over.
 
 ## 6. Limits and next steps
 - All data is synthetic; costs are editable assumptions (`COSTS_JSON` ENV).

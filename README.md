@@ -45,10 +45,11 @@ TG01 is the case today's systems can't see: the leak is harmless on the plains, 
 **Live on Condense** (29 Nov):
 - A coolant leak injected into TG06 from the dashboard was flagged, **work order WO-1041** sent the truck to Shahpura Truck Service (km 190),
   it stopped at km 190.8, was repaired (fault cleared) and drove on.
-- TG01 (three injected faults) was warned at **km 106, 24 km before the conventional tyre-pressure code** (km 131), and the engine chose a **SWAP**:
-  idle truck TG07 drove out and took the cargo.
+- A severe tyre leak injected into TG01 at km 42: TripGuard gave it a 10 % chance of finishing (failure predicted at km 115) and chose a **SWAP**.
+  TG01 pulled over at km 80.1 with no breakdown, idle truck TG07 drove out for the cargo, and the work order went ISSUED → IN_PROGRESS → COMPLETED.
+  (An earlier SWAP test had the truck stop 15 km ahead, and it broke down 0.1 km short; the stop is now 2 km ahead, fixed in `tg-transforms` 0.1.9.)
 - Live testing found three real bugs, each fixed and re-verified: LZ4-compressed commands crashed the Node simulator's consumer;
-  a noisy real trend could briefly read as "healthy" (reduced with hysteresis: offline flickers 2 → 0 in the acting run, 1 left in the advise-only run); SWAP orders didn't name the part to repair.
+  a noisy real trend could briefly read as "healthy" (reduced with hysteresis: offline flickers 2 → 0 in the acting run, 1 left in the advise-only run); SWAP orders didn't name the part to repair; a SWAP truck drove on too far before pulling over.
 
 ## Architecture on Condense
 ![TripGuard architecture](docs/architecture.png)
@@ -82,7 +83,7 @@ One Python image serves six blocks (the app is chosen by the `APP_NAME` ENV), so
 **Full feature-by-feature map, including what we chose not to use and feedback for the Condense team: [docs/CONDENSE_USAGE.md](docs/CONDENSE_USAGE.md).**
 
 - **Library**: the simulator is the Library *Data Simulator* turned into our own application and extended.
-- **Applications and the browser IDE**: two custom applications, built, published and versioned in Condense (`tg-simulator` 0.1.1–0.1.3, `tg-transforms` 0.1.0–0.1.8).
+- **Applications and the browser IDE**: two custom applications, built, published and versioned in Condense (`tg-simulator` 0.1.1–0.1.3, `tg-transforms` 0.1.0–0.1.9).
 - **Pipelines**: 7 running blocks, versions switched live as we fixed issues, with logs and observability used for debugging.
 - **ENV schemas with masked secrets**: Kafka credentials never appear in code; `APP_NAME` and `SIM_URL` configure each block.
 - **Expose HTTPS**: two public ingresses (the simulator's control API and the live dashboard).

@@ -10,7 +10,7 @@ Everything below runs in the Condense org **Configure**, workspace **OwlCoders**
 | Pipeline blocks | **7** (1 input connector + 6 transforms), all running |
 | Condense Library connectors used | **1**: Data Simulator, turned into our own application |
 | Custom Condense applications | **2**: `tg-simulator` (JavaScript, input) and `tg-transforms` (Python, transform) |
-| Published versions | `tg-simulator` 0.1.1–0.1.3, `tg-transforms` 0.1.0–0.1.8 |
+| Published versions | `tg-simulator` 0.1.1–0.1.3, `tg-transforms` 0.1.0–0.1.9 |
 | Condense Kafka topics | **9** (team prefix `owlcoders_`) |
 | Public HTTPS ingresses | **2** (live dashboard, simulator control API) |
 | Status alerts | **4** blocks |
@@ -20,7 +20,7 @@ Everything below runs in the Condense org **Configure**, workspace **OwlCoders**
 |---|---|---|
 | **Library: Data Simulator connector** | The starting point of our simulator. We used *Edit as Application* to turn it into our own app, kept the official `vehicle_health` / `fleet_telemetry` schema, and extended it: 7 trucks on real Indian corridors, coupled physics, scripted faults, a fault-injection API, and obeying commands from the pipeline. | Pipeline block **TripGuard Simulator** (Input) · `apps/tg-simulator/` |
 | **Applications + browser IDE** | Both apps were built, run and published from the Condense IDE (clone the repo into `/home/condense/workspace`, then Publish). | Applications → `tg-simulator`, `tg-transforms` |
-| **Versioned publishing** | Every fix shipped as a new version and was switched live on the affected block, with no downtime for the others. 9 versions of `tg-transforms`, 3 of `tg-simulator`. | Applications → version list · each block's *Version* |
+| **Versioned publishing** | Every fix shipped as a new version and was switched live on the affected block, with no downtime for the others. 10 versions of `tg-transforms`, 3 of `tg-simulator`. | Applications → version list · each block's *Version* |
 | **One application, many blocks** | One Python image (`tg-transforms`) is deployed six times; an `APP_NAME` ENV picks the role: Signal Guard, DTC Baseline, Wear Estimator, Trip Survival Engine, Dispatcher, Live Dashboard. | Pipeline → 6 transform blocks · `python-runner/Dockerfile` |
 | **ENV schemas (typed, masked)** | Kafka credentials live only in Condense's **Password**-type ENV (masked, never in code); `TOPIC_PREFIX`, `APP_NAME`, `SIM_URL` configure each block. | Block → Environment Variables |
 | **Pipelines: deploy, resources, replicas** | 7 deployed blocks; the Trip Survival Engine (300-sample Monte Carlo) runs with a larger CPU request/limit (300m / 1000m). | Pipelines (list view: 7 Running, 0 Error) |

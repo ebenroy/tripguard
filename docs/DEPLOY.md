@@ -10,11 +10,13 @@ Kafka→NATS and NATS→MongoDB connectors). What actually runs is simpler:
 | Signal Guard, DTC Baseline | `tg-transforms` 0.1.1 | `APP_NAME` picks the app |
 | Wear Estimator | `tg-transforms` 0.1.7 | |
 | Trip Survival Engine | `tg-transforms` 0.1.8 | CPU request 300m, limit 1000m |
-| Dispatcher | `tg-transforms` 0.1.5 | |
+| Dispatcher | `tg-transforms` 0.1.9 | |
 | TripGuard Live Dashboard | `tg-transforms` 0.1.6 (HTTPS build) | `APP_NAME=tg-dashboard`, `SIM_URL` = simulator ingress, port 8080 |
 
 - `tg-transforms` is one Python application built from `python-runner/Dockerfile` with all six Python apps inside.
-  In the IDE terminal: clone this repo into `/tmp/tg`, run `sh /tmp/tg/python-runner/prepare.sh`, then Publish.
+  In the IDE terminal: `cd /home/condense/workspace && git clone https://github.com/ebenroy/tripguard.git .`, then Publish
+  and pick `/home/condense/workspace` as the repository (the root `Dockerfile` builds the image). The older way, cloning into
+  `/tmp/tg` and running `sh /tmp/tg/python-runner/prepare.sh`, still works.
 - **Expose HTTPS is per application version.** Condense can't switch a block between a version with HTTPS and one without
   ("Cannot set properties of undefined (setting 'containerPort')"), so publish dashboard versions with HTTPS on and the
   other blocks' versions with it off.
