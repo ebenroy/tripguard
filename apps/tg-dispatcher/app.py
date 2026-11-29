@@ -120,7 +120,7 @@ class Dispatcher:
             cmd.update(stop_km=wo["workshop_km"], workshop=wo["workshop"], part=wo["part"], repair_hours=REPAIR_HOURS)
         elif wo["action"] == "SWAP":
             cmd.update(relief_truck=wo.get("relief_truck"), cargo_t=ev.get("cargo_t") or 20, part=wo["part"],
-                       stop_km=min(float(ev.get("route_km") or 0) + 15, float(ev.get("total_km") or 1e9)), repair_hours=REPAIR_HOURS)
+                       stop_km=min(float(ev.get("route_km") or 0) + 2, float(ev.get("total_km") or 1e9)), repair_hours=REPAIR_HOURS)
         self.bus.send("commands", a, cmd)
         log(APP, f"command -> {a}: {wo['action']}")
 
