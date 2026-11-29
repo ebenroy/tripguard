@@ -56,6 +56,8 @@ The architecture diagram is `docs/architecture.png`, and the block and topic tab
 - We didn't use the Library Kafka→NATS→MongoDB connectors: Condense provides no NATS server for teams (confirmed on the
   event Discord), and an outside NATS, Atlas and Vercel would have added three services and their credentials for no gain.
 
+Every Condense capability we used, where to see it, and our feedback for the Condense team: `docs/CONDENSE_USAGE.md`.
+
 ## 4. Results
 **Closed loop, same scenario** (offline run of the exact pipeline code; `tools/run_offline.sh`, `tools/evaluate.py`):
 

@@ -79,6 +79,8 @@ One Python image serves six blocks (the app is chosen by the `APP_NAME` ENV), so
 | `dashboard_feed` | Dispatcher → Dashboard |
 
 ### How we used Condense
+**Full feature-by-feature map, including what we chose not to use and feedback for the Condense team: [docs/CONDENSE_USAGE.md](docs/CONDENSE_USAGE.md).**
+
 - **Library**: the simulator is the Library *Data Simulator* turned into our own application and extended.
 - **Applications and the browser IDE**: two custom applications, built, published and versioned in Condense (`tg-simulator` 0.1.1–0.1.3, `tg-transforms` 0.1.0–0.1.8).
 - **Pipelines**: 7 running blocks, versions switched live as we fixed issues, with logs and observability used for debugging.
@@ -105,7 +107,7 @@ One Python image serves six blocks (the app is chosen by the `APP_NAME` ENV), so
 | `python-runner/` | The one Dockerfile for all Python blocks, and `prepare.sh` for the Condense IDE. |
 | `shared/tg_kafka.py` | Shared Kafka helper, copied into each Python app by `tools/sync_shared.py`. |
 | `tools/` | `run_offline.sh` (whole closed loop on a laptop, no Kafka), `evaluate.py` (Beat-the-DTC scoring), `flicker.py`, `replay_dashboard.py`. |
-| `docs/` | `WRITEUP.md`, `DEPLOY.md`, `architecture.png`, `replay.html` (recorded run, opens offline). |
+| `docs/` | `WRITEUP.md`, `CONDENSE_USAGE.md`, `DEPLOY.md`, `architecture.png`, `replay.html` (recorded run, opens offline). |
 
 ## Run it on a laptop (no Kafka needed)
 ```bash
