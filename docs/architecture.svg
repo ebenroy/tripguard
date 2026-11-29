@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b4660"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f9d63"/></marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9822b"/></marker>
+    <style>
+      .blk{fill:#ffffff;stroke:#c9d1e0;stroke-width:1.5}
+      .t{font-size:20px;font-weight:700;fill:#172033}
+      .s{font-size:14px;fill:#4a5570}
+      .k{font-size:12.5px;font-weight:600;fill:#1d3f8f}
+      .pill{fill:#e8efff;stroke:#a9bdf0}
+      .ln{stroke:#3b4660;stroke-width:2.2;fill:none}
+      .loop{stroke:#1f9d63;stroke-width:2.6;fill:none;stroke-dasharray:9 6}
+      .ext{stroke:#d9822b;stroke-width:2.4;fill:none}
+    </style>
+  </defs>
+  <rect width="1600" height="960" fill="#f6f8fc"/>
+  <text x="40" y="48" font-size="30" font-weight="800" fill="#172033">TripGuard on Condense: "Will this truck survive its trip?"</text>
+  <text x="40" y="76" font-size="16" fill="#4a5570">OwlCoders workspace · 7 pipeline blocks · 9 Condense Kafka topics (prefix owlcoders_) · two HTTPS ingresses · closed loop back to the trucks</text>
+
+  <rect x="40" y="100" width="1520" height="700" rx="18" fill="#eef2fa" stroke="#9fb0d0" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="62" y="128" font-size="15" font-weight="700" fill="#5b6b8c">CONDENSE PIPELINE · OwlCoders workspace</text>
+
+  <!-- top route: fleet_telemetry + reference -->
+  <path class="ln" d="M190,330 V160 H1080 V328" marker-end="url(#a)"/>
+  <rect class="pill" x="420" y="146" width="440" height="28" rx="14"/>
+  <text class="k" x="640" y="165" text-anchor="middle">fleet_telemetry (GPS, speed) · reference (trip plans, workshops, repairs)</text>
+
+  <!-- Simulator -->
+  <rect class="blk" x="70" y="330" width="250" height="130" rx="12" style="stroke:#d9822b;stroke-width:2.5"/>
+  <text class="t" x="88" y="362">TripGuard Simulator</text>
+  <text class="s" x="88" y="386">Input · built from the Library</text>
+  <text class="s" x="88" y="405">Data Simulator (JavaScript)</text>
+  <text class="s" x="88" y="428">7 trucks · real corridors · physics</text>
+  <text class="s" x="88" y="447">HTTPS: /state · /inject</text>
+
+  <!-- vehicle_health -->
+  <path class="ln" d="M320,395 H418" marker-end="url(#a)"/>
+  <rect class="pill" x="318" y="402" width="102" height="24" rx="12"/>
+  <text class="k" x="369" y="419" text-anchor="middle">vehicle_health</text>
+
+  <!-- Signal Guard -->
+  <rect class="blk" x="420" y="330" width="210" height="130" rx="12"/>
+  <text class="t" x="438" y="362">Signal Guard</text>
+  <text class="s" x="438" y="386">dedupe · late data</text>
+  <text class="s" x="438" y="405">broken sensor vs</text>
+  <text class="s" x="438" y="424">broken part</text>
+
+  <!-- health_clean split -->
+  <path class="ln" d="M630,380 H660 V240 H708" marker-end="url(#a)"/>
+  <path class="ln" d="M630,410 H660 V550 H708" marker-end="url(#a)"/>
+  <rect class="pill" x="600" y="452" width="104" height="24" rx="12"/>
+  <text class="k" x="652" y="469" text-anchor="middle">health_clean</text>
+
+  <!-- DTC baseline -->
+  <rect class="blk" x="710" y="195" width="230" height="100" rx="12"/>
+  <text class="t" x="728" y="226">DTC Baseline</text>
+  <text class="s" x="728" y="250">"today's system": fault codes</text>
+  <text class="s" x="728" y="269">and thresholds (the yardstick)</text>
+
+  <!-- Wear estimator -->
+  <rect class="blk" x="710" y="500" width="230" height="110" rx="12"/>
+  <text class="t" x="728" y="531">Wear Estimator</text>
+  <text class="s" x="728" y="555">wear rate per part per unit</text>
+  <text class="s" x="728" y="574">of effort, with uncertainty</text>
+  <text class="s" x="728" y="593">(weighted least squares)</text>
+
+  <!-- to engine -->
+  <path class="ln" d="M940,245 H1000 V350 H1018" marker-end="url(#a)"/>
+  <rect class="pill" x="948" y="196" width="60" height="24" rx="12"/>
+  <text class="k" x="978" y="213" text-anchor="middle">alerts</text>
+  <path class="ln" d="M940,555 H1000 V440 H1018" marker-end="url(#a)"/>
+  <rect class="pill" x="935" y="568" width="130" height="24" rx="12"/>
+  <text class="k" x="1000" y="585" text-anchor="middle">component_state</text>
+
+  <!-- Trip engine -->
+  <rect class="blk" x="1020" y="330" width="230" height="130" rx="12" style="stroke:#3d63d8;stroke-width:2.5"/>
+  <text class="t" x="1038" y="362">Trip Survival Engine</text>
+  <text class="s" x="1038" y="386">300-sample route-ahead twin</text>
+  <text class="s" x="1038" y="405">P(finish trip) · failure point</text>
+  <text class="s" x="1038" y="424">₹ options: continue / derate /</text>
+  <text class="s" x="1038" y="443">divert / swap</text>
+
+  <!-- decisions -->
+  <path class="ln" d="M1250,395 H1318" marker-end="url(#a)"/>
+  <rect class="pill" x="1240" y="402" width="84" height="24" rx="12"/>
+  <text class="k" x="1282" y="419" text-anchor="middle">decisions</text>
+
+  <!-- Dispatcher -->
+  <rect class="blk" x="1320" y="330" width="210" height="130" rx="12"/>
+  <text class="t" x="1338" y="362">Dispatcher</text>
+  <text class="s" x="1338" y="386">work orders: issued →</text>
+  <text class="s" x="1338" y="405">in progress → completed</text>
+  <text class="s" x="1338" y="424">commands to trucks</text>
+
+  <!-- dashboard_feed -->
+  <path class="ln" d="M1425,460 V558" marker-end="url(#a)"/>
+  <rect class="pill" x="1432" y="496" width="118" height="24" rx="12"/>
+  <text class="k" x="1491" y="513" text-anchor="middle">dashboard_feed</text>
+
+  <!-- Dashboard -->
+  <rect class="blk" x="1300" y="560" width="240" height="120" rx="12" style="stroke:#d9822b;stroke-width:2.5"/>
+  <text class="t" x="1318" y="591">Live Dashboard</text>
+  <text class="s" x="1318" y="615">Python block · HTTPS ingress</text>
+  <text class="s" x="1318" y="634">map · survival % · ₹ options</text>
+  <text class="s" x="1318" y="653">Beat-the-DTC · event feed</text>
+
+  <!-- closed loop: commands -->
+  <path class="loop" d="M1135,460 V740 H150 V462" marker-end="url(#g)"/>
+  <path class="loop" d="M1320,445 H1285 V740 H1135"/>
+  <rect x="370" y="725" width="680" height="30" rx="15" fill="#e3f6ec" stroke="#8fd3ae"/>
+  <text x="710" y="745" text-anchor="middle" font-size="14" font-weight="700" fill="#157a4b">commands: DIVERT · SWAP · Adaptive Telemetry (HIGH_RES / NORMAL), the closed loop</text>
+
+  <!-- outside: browser -->
+  <rect x="1180" y="842" width="360" height="86" rx="14" fill="#fff7ee" stroke="#d9822b" stroke-width="2"/>
+  <text x="1200" y="874" font-size="18" font-weight="700" fill="#172033">Fleet manager / judge (browser)</text>
+  <text x="1200" y="898" font-size="14" fill="#4a5570">watches the fleet · "break a truck live"</text>
+  <text x="1200" y="917" font-size="14" fill="#4a5570">panel injects a fault</text>
+  <path class="ext" d="M1420,680 V840" marker-end="url(#o)"/>
+  <text x="1430" y="770" font-size="13" font-weight="600" fill="#b5651d">HTTPS</text>
+  <path class="ext" d="M1180,885 H250 V462" marker-end="url(#o)"/>
+  <text x="560" y="876" font-size="13" font-weight="600" fill="#b5651d">POST /inject (HTTPS ingress of the simulator)</text>
+
+  <text x="40" y="950" font-size="13" fill="#6b7690">Blocks 2–7 are one Python application (tg-transforms) deployed six times, each picked by the APP_NAME ENV. All data is synthetic.</text>
+</svg>
