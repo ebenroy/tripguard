@@ -126,5 +126,6 @@ sensor faults and a fault-injection API. Ground-truth failures are included unde
 ## Declarations
 - **Starter template:** the simulator is built on the Condense Library "Data Simulator" connector and the organisers' public `condense-io/condense-data-simulator` (formulas extended; schema kept).
 - **AI tools:** Claude (Anthropic), through Claude Code, was used for research, architecture, code, testing and documentation. The team directed the work, made the design decisions, deployed and operated it on Condense, and reviewed and tested the results.
+- **Demo video:** narration generated with Microsoft neural text-to-speech (edge-tts, voice "Andrew"); footage recorded from the live dashboard, the recorded replays and the Condense console, and edited with ffmpeg by scripts the team ran.
 - **Libraries:** kafkajs (MIT), dotenv (BSD-2), confluent-kafka-python (Apache-2.0), NumPy (BSD-3); dashboard: Leaflet (BSD-2), Chart.js (MIT), OpenStreetMap tiles (ODbL).
 - **License:** MIT (see `LICENSE`).

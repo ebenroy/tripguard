@@ -95,4 +95,5 @@ offline tests had missed. Each was fixed and re-checked:
 ## Declarations
 - The simulator is built on the Condense Library "Data Simulator" and the organisers' public `condense-io/condense-data-simulator` (schema kept, formulas extended).
 - AI tools: Claude (Anthropic), through Claude Code, was used for research, architecture, code, testing and documentation. The team directed the work, made the design decisions, deployed and operated it on Condense, and reviewed and tested the results.
+- Demo video: narration by Microsoft neural text-to-speech (edge-tts); footage from the live system, recorded replays and the Condense console, edited with ffmpeg.
 - Open-source libraries: kafkajs, dotenv, confluent-kafka-python, NumPy, Leaflet, Chart.js; map tiles © OpenStreetMap contributors.
