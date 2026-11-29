@@ -85,6 +85,10 @@ One Python image serves six blocks (the app is chosen by the `APP_NAME` ENV), so
 - **ENV schemas with masked secrets**: Kafka credentials never appear in code; `APP_NAME` and `SIM_URL` configure each block.
 - **Expose HTTPS**: two public ingresses (the simulator's control API and the live dashboard).
 - **Condense Kafka**: 9 topics in the team prefix, prefix-scoped consumer groups, SASL/SCRAM.
+- **Alerts**: status alerts on the Simulator, Trip Survival Engine, Dispatcher and Live Dashboard notify the team by email if a block fails.
+- **Vapr** (Condense's assistant): used to inspect our live pipeline and the `tg-transforms` deploy schema. It confirmed that the canvas
+  draws no lines between our blocks because our apps choose their topics in code (from `TOPIC_PREFIX`) rather than declaring them to
+  Condense; the data flow is shown in the architecture diagram above.
 - **Why not the Kafka→NATS→MongoDB Library connectors**: Condense doesn't provide a NATS server for teams (confirmed on the event Discord),
   so we served the dashboard from a Condense block instead of adding outside services.
 

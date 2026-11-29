@@ -47,6 +47,9 @@ The architecture diagram is `docs/architecture.png`, and the block and topic tab
   `APP_NAME` ENV: Signal Guard, DTC Baseline, Wear Estimator, Trip Survival Engine, Dispatcher and the Live Dashboard.
   Each fix ships as one new Condense version, switched block by block.
 - **Secrets** live only in Condense's masked ENV fields. The repo has no keys, tokens or passwords.
+- **Operations:** status alerts on the Simulator, Trip Survival Engine, Dispatcher and Live Dashboard email the team if a block fails;
+  block logs and observability were how we found and fixed the bugs in section 5. We used **Vapr**, Condense's assistant, to inspect
+  the live pipeline and deploy schema; it confirmed the canvas shows no lines because our apps choose their topics in code.
 - The **Live Dashboard** is itself a Condense block with an HTTPS ingress. It rebuilds the fleet's state from Kafka on
   start and serves the map, per-truck survival probability, the failure chain, the projected health along the road,
   the ₹ options, the scoreboard, the event feed and a *break a truck live* panel.
