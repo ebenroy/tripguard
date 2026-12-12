@@ -4,7 +4,7 @@
   "description": "TripGuard fleet simulator (custom input connector for Condense), extended from the Condense Data Simulator",
   "type": "module",
   "main": "index.js",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "start": "node index.js",
     "dry": "LOCAL_DRY_RUN=1 TICK_MS=0 MAX_TICKS=400 node index.js"
