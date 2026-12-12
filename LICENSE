@@ -2,21 +2,27 @@ Proprietary License — All Rights Reserved
 
 Copyright (c) 2026 OwlCoders (Configure 2026 team). All rights reserved.
 
-This license applies to OwlCoders' original work in this repository, including
-the original source code, documentation, and other materials, except for
-third-party materials identified in this repository or distributed with it.
+This license applies only to original project materials created by OwlCoders
+and owned by OwlCoders. It does not apply to the Condense Library Data
+Simulator, the organisers' `condense-io/condense-data-simulator` starter
+template, or other third-party materials included in, used by, or attributed
+by the project. Any original contributions are covered only to the extent
+OwlCoders holds the rights to license them.
 
-No permission or license is granted to use, copy, modify, publish, distribute,
-sublicense, or sell OwlCoders' original work, in whole or in part, without
-prior written permission from OwlCoders. All rights in that original work are
+No one may use, copy, modify, distribute, sublicense, or commercially exploit
+OwlCoders' original project materials, in whole or in part, without prior
+written permission from OwlCoders. All rights in that original work are
 reserved by OwlCoders.
 
-Third-party software, data, and other materials remain subject to their own
-licenses and terms. This license does not replace, limit, or remove any
-third-party license obligations or required notices and attributions. Refer to
-the relevant third-party materials and their license files for those terms.
+Third-party software, starter-template materials, data, and other materials
+remain subject to their own licenses and terms. This license does not replace,
+limit, or remove those terms or any required notices and attributions. Preserve
+and comply with the applicable third-party licenses and attribution
+requirements.
 
-Versions of TripGuard that were previously distributed under the MIT License
-remain governed by the MIT License included with those versions. This license
-applies to this repository version and future versions unless OwlCoders states
-otherwise in writing.
+Any previous TripGuard versions, and any copies of those versions, distributed
+under the MIT License remain governed by the original MIT terms that accompanied
+them. Nothing in this license revokes, withdraws, or changes permissions already
+granted under those terms. This proprietary license applies only to OwlCoders'
+original work in this and future versions, unless OwlCoders states otherwise in
+writing.

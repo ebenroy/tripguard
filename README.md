@@ -127,8 +127,8 @@ All data is synthetic. The simulator keeps the **official `vehicle_health` / `fl
 sensor faults and a fault-injection API. Ground-truth failures are included under `_sim` **for scoring only**; the pipeline never reads them.
 
 ## Declarations
-- **Starter template:** the simulator is built on the Condense Library "Data Simulator" connector and the organisers' public `condense-io/condense-data-simulator` (formulas extended; schema kept).
+- **Starter template:** the simulator is built on the Condense Library "Data Simulator" connector and the organisers' public `condense-io/condense-data-simulator` (formulas extended; schema kept). Those materials remain subject to their own licenses and attribution requirements.
 - **AI tools:** Claude (Anthropic), through Claude Code, was used for research, architecture, code, testing and documentation. The team directed the work, made the design decisions, deployed and operated it on Condense, and reviewed and tested the results.
 - **Demo video:** narration generated with Microsoft neural text-to-speech (edge-tts, voice "Andrew"); footage recorded from the live dashboard, the recorded replays and the Condense console, and edited with ffmpeg by scripts the team ran.
 - **Third-party licenses:** kafkajs (MIT), dotenv (BSD-2), confluent-kafka-python (Apache-2.0), NumPy (BSD-3); dashboard: Leaflet (BSD-2), Chart.js (MIT), OpenStreetMap tiles (ODbL). These components remain under their respective licenses; preserve all applicable notices, attributions, and other license obligations.
-- **TripGuard license:** Proprietary / All Rights Reserved for OwlCoders' original work (see `LICENSE`). Previously distributed MIT-licensed versions remain governed by the MIT terms included with those versions.
+- **TripGuard license:** Proprietary / All Rights Reserved for OwlCoders' original work only (see `LICENSE`). Any previous versions and copies distributed under MIT remain governed by their original MIT terms; the proprietary license does not revoke permissions already granted for those copies.
